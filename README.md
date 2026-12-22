@@ -1,5 +1,7 @@
 # ResolveAI
 
+[![CI](https://github.com/raviprakash-world/resolve-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/raviprakash-world/resolve-ai/actions/workflows/ci.yml)
+
 Multi-tenant customer support platform with an AI assistant, a knowledge base, tickets and SLA tracking.
 
 **Status: Phase 2 of 7.** People can sign up, create organizations, invite staff and manage teams.
@@ -96,6 +98,8 @@ With the full Docker stack running, test it in a browser:
 ```bash
 pnpm --filter @resolveai/e2e exec playwright install chromium && pnpm test:e2e
 ```
+
+GitHub runs all of these checks on every push (`.github/workflows/ci.yml`).
 
 ## Configuration
 

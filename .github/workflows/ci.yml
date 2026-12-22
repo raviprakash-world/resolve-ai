@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+  # Branches of this repository are covered by push; this adds pull requests from forks.
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: Web and API
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: corepack enable
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  python:
+    name: AI service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run: { working-directory: services/ai-service }
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install 'uv==0.9.*'
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy .
+      - run: uv run pytest
+
+  stack:
+    name: Docker, integration and browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.dev.yml
+    steps:
+      - uses: actions/checkout@v7
+      - run: corepack enable
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - run: ./scripts/init-env.sh
+      - run: docker compose build
+      - run: docker compose up -d --wait --wait-timeout 180
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @resolveai/shared build
+      - run: pnpm test:integration
+      - run: pnpm --filter @resolveai/e2e exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - if: failure()
+        run: docker compose ps -a; docker compose logs --tail 200

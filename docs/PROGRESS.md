@@ -10,7 +10,7 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 | 4 AI and RAG | |
 | 5 Agent workspace and real time | |
 | 6 SLA and analytics | |
-| 7 Production readiness, CI | |
+| 7 Production readiness | CI done early, 2026-12-22 |
 
 ## Phase 2: verified
 
@@ -42,5 +42,4 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
   in Phase 7.
 - Emails are sent without a queue: a failed one is logged, and the person must ask again. Phase 5
   moves this to BullMQ (`shortcut:` comment in `mail.service.ts`).
-- No CI yet (Phase 7 in the plan).
 - Images use floating minor tags such as `redis:8-alpine`. Pin digests in Phase 7.
