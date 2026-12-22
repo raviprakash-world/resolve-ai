@@ -1,0 +1,13 @@
+# Publishes the backing services on localhost, so the apps can run with hot reload outside Docker.
+services:
+  postgres:
+    ports: ['127.0.0.1:5432:5432']
+    networks: [data, dev]
+  redis:
+    ports: ['127.0.0.1:6379:6379']
+    networks: [data, dev]
+  mailpit:
+    ports: ['127.0.0.1:1025:1025']
+
+networks:
+  dev: # ports cannot be published from an internal network alone

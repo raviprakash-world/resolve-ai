@@ -1,0 +1,61 @@
+import './lib/zod-config';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
+import { Toaster } from 'sonner';
+import { InvitationPage } from '@/features/auth/invitation-page';
+import { LoginPage } from '@/features/auth/login-page';
+import { ForgotPasswordPage, RegisterPage } from '@/features/auth/request-link-pages';
+import { SetPasswordPage } from '@/features/auth/set-password-page';
+import { CreateOrganizationPage } from '@/features/settings/create-organization-page';
+import { ProfilePage } from '@/features/settings/profile-page';
+import { SettingsPage } from '@/features/settings/settings-page';
+import { SystemStatusPage } from '@/features/system-status/system-status-page';
+import { MembersPage } from '@/features/team/members-page';
+import { TeamsPage } from '@/features/team/teams-page';
+import { AppShell } from '@/layouts/app-shell';
+import { queryClient } from '@/lib/query-client';
+import { NotFoundPage } from '@/pages/not-found-page';
+import { followTheme, usePreferences } from '@/stores/preferences';
+import './index.css';
+
+followTheme();
+
+const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  { path: '/register', element: <RegisterPage /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/set-password', element: <SetPasswordPage /> },
+  { path: '/invitation', element: <InvitationPage /> },
+  { path: '/new-organization', element: <CreateOrganizationPage /> },
+  { path: '/status', element: <SystemStatusPage /> },
+  {
+    element: <AppShell />,
+    children: [
+      // The overview dashboard takes this place in Phase 6.
+      { path: '/', element: <Navigate to="/team" replace /> },
+      { path: '/team', element: <MembersPage /> },
+      { path: '/team/groups', element: <TeamsPage /> },
+      { path: '/settings', element: <SettingsPage /> },
+      { path: '/profile', element: <ProfilePage /> },
+    ],
+  },
+  { path: '*', element: <NotFoundPage /> },
+]);
+
+function App() {
+  const theme = usePreferences((s) => s.theme);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+      <Toaster theme={theme} position="bottom-right" />
+    </QueryClientProvider>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

@@ -1,0 +1,125 @@
+import type { Invitation, Team } from '@resolveai/shared';
+import { PERMISSIONS, roleSchema } from '@resolveai/shared';
+import { type Client, startApp, type TestApp } from './harness.js';
+
+const TENANT_TABLES = [
+  'organizations',
+  'organization_members',
+  'invitations',
+  'teams',
+  'team_members',
+  'audit_logs',
+];
+
+describe('tenant isolation', () => {
+  let t: TestApp;
+  let ours: Client;
+  let theirs: Client;
+  let their: { memberId: string; teamId: string; invitationId: string };
+
+  beforeAll(async () => {
+    t = await startApp();
+    await t.clearRateLimits();
+    ours = await t.newOrganization('Ours');
+    theirs = await t.newOrganization('Theirs');
+    const memberId = await theirs.memberId();
+    const team = await theirs.post('/teams', { name: 'Secret team' }).expect(201);
+    const teamId = (team.body as { data: Team }).data.id;
+    await theirs.put(`/teams/${teamId}/members/${memberId}`).expect(204);
+    await theirs.post('/invitations', { email: t.newEmail(), role: 'support_agent' }).expect(204);
+    const invitations = await theirs.get('/invitations');
+    const invitationId = (invitations.body as { data: Invitation[] }).data[0]!.id;
+    their = { memberId, teamId, invitationId };
+  });
+  afterAll(() => t.app.close());
+
+  it('refuses the header of an organization the user is not in', async () => {
+    const intruder = t.as(ours.person, theirs.organizationId);
+    await intruder.get('/members').expect(403);
+    await intruder.get('/teams').expect(403);
+    await intruder.patch('/organization', { name: 'Hacked' }).expect(403);
+    await t.as(ours.person, 'not-a-uuid').get('/members').expect(403);
+  });
+
+  it('does not list anything from another organization', async () => {
+    for (const path of ['/members', '/teams', '/invitations']) {
+      const { text } = await ours.get(path).expect(200);
+      expect(text).not.toContain(theirs.email);
+      expect(text).not.toContain('Secret team');
+    }
+  });
+
+  it('treats IDs from another organization as missing', async () => {
+    await ours.patch(`/members/${their.memberId}`, { isActive: false }).expect(404);
+    await ours.patch(`/teams/${their.teamId}`, { name: 'Hacked' }).expect(404);
+    await ours.delete(`/teams/${their.teamId}`).expect(404);
+    await ours.put(`/teams/${their.teamId}/members/${await ours.memberId()}`).expect(404);
+    await ours.delete(`/invitations/${their.invitationId}`).expect(404);
+    const team = await ours.post('/teams', { name: 'Ours' }).expect(201);
+    const { id } = (team.body as { data: Team }).data;
+    await ours.put(`/teams/${id}/members/${their.memberId}`).expect(404);
+    await theirs.get('/members').expect(200);
+  });
+
+  // The rest goes around the services, to prove that the database itself is a second barrier.
+  const count = async (table: string, scope?: string) => {
+    const sql = `SELECT count(*)::int AS n FROM ${table}`;
+    const rows = scope
+      ? await t.prisma.scoped('organization', scope, (tx) =>
+          tx.$queryRawUnsafe<{ n: number }[]>(sql),
+        )
+      : await t.prisma.$queryRawUnsafe<{ n: number }[]>(sql);
+    return rows[0]!.n;
+  };
+
+  it.each(TENANT_TABLES)('%s: no rows without a scope, only own rows with one', async (table) => {
+    expect(await count(table)).toBe(0);
+    expect(await count(table, theirs.organizationId)).toBeGreaterThan(0);
+    const column = table === 'organizations' ? 'id' : 'organization_id';
+    expect(await count(`${table} WHERE ${column} = '${theirs.organizationId}'`)).toBe(0);
+    const foreign = `${table} WHERE ${column} <> '${ours.organizationId}'`;
+    expect(await count(foreign, ours.organizationId)).toBe(0);
+  });
+
+  it('covers every table that belongs to an organization', async () => {
+    const tables = await t.prisma.$queryRaw<{ name: string; rls: boolean }[]>`
+      SELECT c.relname AS name, c.relrowsecurity AS rls FROM pg_class c
+      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'organization_id'
+      WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace`;
+    expect(tables.filter((table) => !table.rls)).toEqual([]);
+    expect(tables.map((table) => table.name).sort()).toEqual(
+      TENANT_TABLES.filter((name) => name !== 'organizations').sort(),
+    );
+  });
+
+  it('cannot write into another organization', async () => {
+    const write = t.prisma.scoped('organization', ours.organizationId, (tx) =>
+      tx.team.create({ data: { organizationId: theirs.organizationId, name: 'Planted' } }),
+    );
+    await expect(write).rejects.toThrow(/row-level security/);
+  });
+
+  it('does not keep a scope on the connection after the transaction', async () => {
+    await Promise.all(Array.from({ length: 20 }, () => count('teams', theirs.organizationId)));
+    const after = await Promise.all(Array.from({ length: 20 }, () => count('teams')));
+    expect(after.every((n) => n === 0)).toBe(true);
+  });
+
+  it('gives the API no way to rewrite audit logs, roles or the migration history', async () => {
+    for (const sql of [
+      `UPDATE audit_logs SET action = 'x'`,
+      `DELETE FROM audit_logs`,
+      `DELETE FROM organization_members`,
+      `INSERT INTO "_PermissionToRole" VALUES ('members:manage', 'support_agent')`,
+      `DELETE FROM _prisma_migrations`,
+    ]) {
+      await expect(t.prisma.$executeRawUnsafe(sql)).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it('has the roles and permissions that the shared package describes', async () => {
+    const keys = (rows: { key: string }[]) => rows.map((r) => r.key).sort();
+    expect(keys(await t.prisma.permission.findMany())).toEqual([...PERMISSIONS].sort());
+    expect(keys(await t.prisma.role.findMany())).toEqual([...roleSchema.options].sort());
+  });
+});

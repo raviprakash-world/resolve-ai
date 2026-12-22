@@ -1,0 +1,179 @@
+import type { Me, Membership, Permission } from '@resolveai/shared';
+import { ChevronsUpDown, Settings, Users } from 'lucide-react';
+import {
+  Link,
+  Navigate,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useOutletContext,
+} from 'react-router';
+import { QueryError } from '@/components/query-error';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { signOut, useMe } from '@/features/auth/session';
+import { RequestError } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import { type Theme, usePreferences } from '@/stores/preferences';
+
+interface Workspace {
+  me: Me;
+  membership: Membership;
+}
+
+/** The signed-in person and the open organization, for every page inside AppShell. */
+export function useWorkspace() {
+  const { me, membership } = useOutletContext<Workspace>();
+  return {
+    me,
+    membership,
+    organizationId: membership.organization.id,
+    // Only hides what would fail: the API checks every call itself.
+    can: (permission: Permission) => membership.permissions.includes(permission),
+  };
+}
+
+const NAVIGATION: { to: string; label: string; icon: typeof Users; permission: Permission }[] = [
+  { to: '/team', label: 'Team', icon: Users, permission: 'members:read' },
+  { to: '/settings', label: 'Settings', icon: Settings, permission: 'organization:update' },
+];
+
+export function AppShell() {
+  const me = useMe();
+  const location = useLocation();
+  const organizationId = usePreferences((s) => s.organizationId);
+
+  if (me.error) {
+    if (me.error instanceof RequestError && me.error.status === 401) {
+      const next = encodeURIComponent(location.pathname + location.search);
+      return <Navigate to={`/login?next=${next}`} replace />;
+    }
+    return (
+      <main className="mx-auto max-w-md px-6 py-24">
+        <QueryError error={me.error} retry={me.refetch} />
+      </main>
+    );
+  }
+  if (me.isPending) return <p className="p-6 text-muted-foreground">Loading…</p>;
+
+  const { memberships } = me.data;
+  const membership =
+    memberships.find((m) => m.organization.id === organizationId) ?? memberships[0];
+  if (!membership) return <Navigate to="/new-organization" replace />;
+
+  return (
+    <div className="flex min-h-dvh flex-col md:flex-row">
+      <header className="flex items-center gap-2 border-b bg-card px-3 py-2 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:flex-col md:items-stretch md:gap-4 md:border-r md:border-b-0 md:py-4">
+        <OrganizationMenu current={membership} memberships={memberships} />
+        <nav aria-label="Main" className="flex gap-1 md:flex-1 md:flex-col">
+          {NAVIGATION.filter((n) => membership.permissions.includes(n.permission)).map(
+            ({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  cn(
+                    'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground',
+                    isActive && 'bg-accent text-foreground',
+                  )
+                }
+              >
+                <Icon aria-hidden className="size-4" />
+                <span className="max-sm:sr-only">{label}</span>
+              </NavLink>
+            ),
+          )}
+        </nav>
+        <UserMenu me={me.data} />
+      </header>
+      <main className="min-w-0 flex-1 px-4 py-8 md:px-10">
+        {/* The key resets page state, such as an open search, when the organization changes. */}
+        <Outlet
+          key={membership.organization.id}
+          context={{ me: me.data, membership } satisfies Workspace}
+        />
+      </main>
+    </div>
+  );
+}
+
+function OrganizationMenu({
+  current,
+  memberships,
+}: {
+  current: Membership;
+  memberships: Membership[];
+}) {
+  const navigate = useNavigate();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="min-w-0 shrink justify-between px-2 max-md:mr-auto">
+          <img src="/favicon.svg" alt="" className="size-5" />
+          <span className="flex-1 truncate text-left">{current.organization.name}</span>
+          <ChevronsUpDown aria-hidden className="text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-56">
+        <DropdownMenuLabel>Organizations</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={current.organization.id}
+          onValueChange={(organizationId) => usePreferences.setState({ organizationId })}
+        >
+          {memberships.map(({ organization }) => (
+            <DropdownMenuRadioItem key={organization.id} value={organization.id}>
+              <span className="truncate">{organization.name}</span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => void navigate('/new-organization')}>
+          Create organization
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function UserMenu({ me }: { me: Me }) {
+  const theme = usePreferences((s) => s.theme);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="min-w-0 shrink justify-start px-2">
+          <span className="truncate">{me.name}</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="truncate font-normal text-muted-foreground">
+          {me.email}
+        </DropdownMenuLabel>
+        <DropdownMenuItem asChild>
+          <Link to="/profile">Profile</Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Theme</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={theme}
+          onValueChange={(value) => usePreferences.setState({ theme: value as Theme })}
+        >
+          <DropdownMenuRadioItem value="system">Same as device</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => void signOut()}>Sign out</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

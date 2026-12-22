@@ -1,0 +1,162 @@
+// Row-level security policies, grants and seed data are in the migrations: Prisma cannot express them.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A login. Global: one user can belong to several organizations.
+model User {
+  id            String               @id @default(uuid(7)) @db.Uuid
+  email         String               @unique
+  name          String
+  /// Null until the person proves they own the email address by opening the emailed link.
+  passwordHash  String?              @map("password_hash")
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz
+  refreshTokens RefreshToken[]
+  passwordToken PasswordToken?
+  memberships   OrganizationMember[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// All tokens that descend from one login.
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  /// Kept after use, so a second use can be recognized as theft.
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+/// The emailed link that sets a password. One per user: a new link replaces the old one.
+model PasswordToken {
+  userId    String   @id @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("password_tokens")
+}
+
+model Role {
+  key         String               @id
+  permissions Permission[]
+  members     OrganizationMember[]
+  invitations Invitation[]
+
+  @@map("roles")
+}
+
+model Permission {
+  key   String @id
+  roles Role[]
+
+  @@map("permissions")
+}
+
+model Organization {
+  id          String               @id @db.Uuid
+  name        String
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz
+  members     OrganizationMember[]
+  invitations Invitation[]
+  teams       Team[]
+  auditLogs   AuditLog[]
+
+  @@map("organizations")
+}
+
+/// A person's place in one organization. Deactivated, never deleted: tickets will point here.
+model OrganizationMember {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  userId         String       @map("user_id") @db.Uuid
+  user           User         @relation(fields: [userId], references: [id])
+  roleKey        String       @map("role_key")
+  role           Role         @relation(fields: [roleKey], references: [key])
+  title          String       @default("")
+  isActive       Boolean      @default(true) @map("is_active")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  teams          TeamMember[]
+
+  @@unique([organizationId, userId])
+  @@unique([organizationId, id])
+  @@index([userId])
+  @@map("organization_members")
+}
+
+model Invitation {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  email          String
+  roleKey        String       @map("role_key")
+  role           Role         @relation(fields: [roleKey], references: [key])
+  tokenHash      String       @unique @map("token_hash")
+  expiresAt      DateTime     @map("expires_at") @db.Timestamptz
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([organizationId, email])
+  @@map("invitations")
+}
+
+model Team {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  name           String
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  members        TeamMember[]
+
+  @@unique([organizationId, name])
+  @@unique([organizationId, id])
+  @@map("teams")
+}
+
+/// Both foreign keys include the organization, so a team can never contain an outsider.
+model TeamMember {
+  organizationId String             @map("organization_id") @db.Uuid
+  teamId         String             @map("team_id") @db.Uuid
+  team           Team               @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Cascade)
+  memberId       String             @map("member_id") @db.Uuid
+  member         OrganizationMember @relation(fields: [organizationId, memberId], references: [organizationId, id])
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([teamId, memberId])
+  @@index([organizationId, memberId])
+  @@map("team_members")
+}
+
+/// Append-only: the API's database role cannot update or delete rows.
+model AuditLog {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  actorUserId    String       @map("actor_user_id") @db.Uuid
+  action         String
+  targetId       String?      @map("target_id") @db.Uuid
+  data           Json?
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([organizationId, createdAt])
+  @@map("audit_logs")
+}

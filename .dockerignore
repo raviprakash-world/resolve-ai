@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/coverage
+**/generated
+**/.env
+**/.env.*
+**/.venv
+**/__pycache__
+**/.*_cache
+.git
+docs
+e2e

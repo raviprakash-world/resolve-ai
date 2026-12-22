@@ -1,0 +1,85 @@
+# Architecture
+
+## System
+
+```mermaid
+flowchart LR
+  B[Browser] --> N[nginx: web app]
+  N -- "/api (later /socket.io)" --> A[NestJS API]
+  A --> P[(PostgreSQL + pgvector)]
+  A --> R[(Redis)]
+  R --> W[BullMQ worker<br/>Phase 4]
+  W --> P
+  A -- internal key --> F[FastAPI AI service]
+  W -- internal key --> F
+  F --> G[Gemini<br/>Phase 4]
+```
+
+Only nginx is published. PostgreSQL and Redis sit on a network with no internet access.
+
+## Communication
+
+| From → to | Protocol | Rule |
+|---|---|---|
+| Browser → API | REST under `/api/v1`, same origin | Zod schemas in `packages/shared` define shared bodies |
+| API, worker → AI service | HTTP under `/internal/v1`, `x-internal-key` | Every AI route is mounted under the key-checked router |
+| API → worker | BullMQ jobs in Redis | Jobs carry IDs, not data, so a retry reads fresh state |
+| Any → PostgreSQL | API uses `resolveai_app`; migrations use `resolveai_owner` | Prisma is the only migration tool |
+
+Responses are `{ "data": ... }` or `{ "error": { code, message, details?, requestId } }`.
+
+## Decisions
+
+1. **Tenant isolation has two layers.** Services filter by organization, and PostgreSQL row-level
+   security (RLS) blocks what a missed filter would leak. RLS does not apply to table owners, so the
+   API logs in as a role that owns nothing. Cost: each request's queries run in a transaction that
+   sets the organization ID. Use `PrismaService.scoped()`;
+   outside of it, tenant tables return no rows. `users` has no organization and no policy, so read
+   users only through a membership.
+2. **Modular monolith plus one AI service.** The worker runs the API codebase as a second process,
+   so a slow document job cannot slow down requests.
+3. **Only Node consumes queues.** Python stays a plain HTTP service; retries live in one place.
+4. **The AI service may be down.** Readiness reports `degraded` with HTTP 200. Only a failed
+   database or Redis returns 503.
+5. **Vectors have 768 dimensions**, from Gemini embeddings. Changing this means re-embedding every
+   document. Sentence Transformers would add PyTorch to the image.
+6. **The model has no tools with side effects.** Prompt injection cannot be fully prevented, so its
+   possible damage is limited: output is schema-validated and a person sends sensitive replies.
+7. **Health checks are public and give no reasons.** Reasons go to the logs.
+
+8. **Every route declares who may call it** with `@Access('public' | 'user' | permission)`.
+   `AccessGuard` refuses routes without it. The role is read from the database on each request, so
+   removing a member works at once. The organization comes from the `X-Organization-Id` header.
+9. **Sessions.** The access token lives 15 minutes, in memory. The refresh token is in an HttpOnly,
+   SameSite=Strict cookie, works once, and is stored hashed. Using an old one ends the session. After
+   a sign-out or password change, an access token already issued still works for up to 15 minutes.
+10. **One emailed link confirms the address and sets the password.** Registration never accepts a
+    password, so nobody can prepare an account on someone else's address.
+11. **Tokens in links are in the `#fragment`,** which browsers do not send, so they stay out of logs.
+12. **Database grants are per table.** The API's role gets nothing by default; each migration grants
+    what its tables need. An isolation test fails if a table with `organization_id` has no RLS.
+
+## Adding a tenant table
+
+1. Add `organization_id`, and foreign keys that include it.
+2. In the migration: `GRANT`, `ENABLE ROW LEVEL SECURITY` and a `tenant` policy.
+3. Add the table to `TENANT_TABLES` in `apps/api/test/integration/isolation.spec.ts`.
+
+## Version pins
+
+| Package | Pin | Why |
+|---|---|---|
+| TypeScript | 6.0 | `ts-jest` and `typescript-eslint` do not support 7 yet |
+| Playwright | 1.63.0 | Matches the browser in the build environment |
+| Prisma | 7.10 | `latest` on npm is an 8.0 release candidate |
+
+NestJS 12 is ESM-only, so Jest runs with `--experimental-vm-modules`.
+
+## Open questions
+
+| Question | Default |
+|---|---|
+| Where do customers chat: hosted page or embeddable widget? | Hosted page per organization; widget later |
+| Where are uploaded files stored? | Docker volume behind a storage interface; S3 before running several API instances |
+| Which email provider? | SMTP settings; a local mail catcher in development |
+| May customer text be sent to Gemini? | Yes, on a paid tier. Check the provider's data-use terms before launch |
