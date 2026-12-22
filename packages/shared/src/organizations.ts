@@ -4,11 +4,13 @@ import { emailSchema, nameSchema, setPasswordSchema } from './auth.js';
 
 export const organizationSchema = z.object({ name: nameSchema });
 
-export const listMembersSchema = z.object({
+/** The query of every paged list. */
+export const listSchema = z.object({
   search: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).max(100_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
+export const listMembersSchema = listSchema;
 export type ListMembers = z.infer<typeof listMembersSchema>;
 
 export const updateMemberSchema = z.object({

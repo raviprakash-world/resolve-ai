@@ -8,12 +8,16 @@ import { InvitationPage } from '@/features/auth/invitation-page';
 import { LoginPage } from '@/features/auth/login-page';
 import { ForgotPasswordPage, RegisterPage } from '@/features/auth/request-link-pages';
 import { SetPasswordPage } from '@/features/auth/set-password-page';
+import { CustomerPage } from '@/features/customers/customer-page';
+import { CustomersPage } from '@/features/customers/customers-page';
 import { CreateOrganizationPage } from '@/features/settings/create-organization-page';
 import { ProfilePage } from '@/features/settings/profile-page';
 import { SettingsPage } from '@/features/settings/settings-page';
 import { SystemStatusPage } from '@/features/system-status/system-status-page';
 import { MembersPage } from '@/features/team/members-page';
 import { TeamsPage } from '@/features/team/teams-page';
+import { TicketPage } from '@/features/tickets/ticket-page';
+import { TicketsPage } from '@/features/tickets/tickets-page';
 import { AppShell } from '@/layouts/app-shell';
 import { queryClient } from '@/lib/query-client';
 import { NotFoundPage } from '@/pages/not-found-page';
@@ -34,7 +38,11 @@ const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       // The overview dashboard takes this place in Phase 6.
-      { path: '/', element: <Navigate to="/team" replace /> },
+      { path: '/', element: <Navigate to="/tickets" replace /> },
+      { path: '/tickets', element: <TicketsPage /> },
+      { path: '/tickets/:id', element: <TicketPage /> },
+      { path: '/customers', element: <CustomersPage /> },
+      { path: '/customers/:id', element: <CustomerPage /> },
       { path: '/team', element: <MembersPage /> },
       { path: '/team/groups', element: <TeamsPage /> },
       { path: '/settings', element: <SettingsPage /> },

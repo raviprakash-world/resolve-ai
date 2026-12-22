@@ -3,6 +3,7 @@ import type { Team } from '@resolveai/shared';
 import { isUniqueViolation, PrismaService } from '../../database/prisma.service.js';
 import type { Actor } from '../access/access.js';
 import { audit } from '../organizations/audit.js';
+import { releaseTickets } from '../tickets/release-tickets.js';
 
 @Injectable()
 export class TeamsService {
@@ -53,8 +54,13 @@ export class TeamsService {
   remove(actor: Actor, id: string) {
     const { organizationId } = actor;
     return this.prisma.scoped('organization', organizationId, async (tx) => {
-      const { count } = await tx.team.deleteMany({ where: { id, organizationId } });
-      if (count === 0) throw new NotFoundException('Team not found');
+      // The lock makes a simultaneous assignment to this team wait, and then not find it.
+      const [team] = await tx.$queryRaw<unknown[]>`
+        SELECT id FROM teams
+        WHERE id = ${id}::uuid AND organization_id = ${organizationId}::uuid FOR UPDATE`;
+      if (!team) throw new NotFoundException('Team not found');
+      await releaseTickets(tx, actor, { teamId: id });
+      await tx.team.delete({ where: { id, organizationId } });
       await audit(tx, actor, 'team.deleted', id);
     });
   }

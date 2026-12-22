@@ -3,13 +3,13 @@ import { type Team, teamSchema } from '@resolveai/shared';
 import { X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { DeleteDialog } from '@/components/delete-dialog';
 import { FormError, SubmitButton, TextField } from '@/components/form';
 import { QueryError } from '@/components/query-error';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -18,7 +18,8 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useWorkspace } from '@/layouts/app-shell';
-import { type Change, useMembers, useTeamChange, useTeams } from './team-api';
+import { type Change, useChange } from '@/hooks/use-change';
+import { useMembers, useTeams } from './team-api';
 import { TeamLayout } from './team-layout';
 
 export function TeamsPage() {
@@ -58,7 +59,7 @@ export function TeamsPage() {
 }
 
 function TeamRow({ team, canManage }: { team: Team; canManage: boolean }) {
-  const change = useTeamChange();
+  const change = useChange();
   const path = `/teams/${team.id}`;
   return (
     <li className="space-y-3 p-4">
@@ -78,7 +79,17 @@ function TeamRow({ team, canManage }: { team: Team; canManage: boolean }) {
                 </Button>
               }
             />
-            <DeleteDialog team={team} />
+            <DeleteDialog
+              path={path}
+              name={team.name}
+              description="Its members and tickets stay in the organization. This can’t be undone."
+              submitLabel="Delete team"
+              trigger={
+                <Button variant="outline" size="sm" aria-label={`Delete ${team.name}`}>
+                  Delete
+                </Button>
+              }
+            />
           </>
         )}
       </div>
@@ -132,7 +143,7 @@ function NameDialog({
     resolver: zodResolver(teamSchema),
     defaultValues: { name },
   });
-  const save = useTeamChange(() => setOpen(false));
+  const save = useChange(() => setOpen(false));
   return (
     <Dialog
       open={open}
@@ -165,36 +176,6 @@ function NameDialog({
   );
 }
 
-function DeleteDialog({ team }: { team: Team }) {
-  const [open, setOpen] = useState(false);
-  const remove = useTeamChange(() => setOpen(false));
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`Delete ${team.name}`}>
-          Delete
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Delete {team.name}?</DialogTitle>
-          <DialogDescription>
-            Its members stay in the organization. This can’t be undone.
-          </DialogDescription>
-        </DialogHeader>
-        <FormError error={remove.error} />
-        <Button
-          variant="destructive"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate({ method: 'DELETE', path: `/teams/${team.id}` })}
-        >
-          Delete team
-        </Button>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function AddMembersDialog({ team }: { team: Team }) {
   return (
     <Dialog>
@@ -216,7 +197,7 @@ function AddMembersDialog({ team }: { team: Team }) {
 function MemberPicker({ team }: { team: Team }) {
   const [input, setInput] = useState('');
   const members = useMembers(useDebounced(input.trim()));
-  const add = useTeamChange();
+  const add = useChange();
   const inTeam = new Set(team.members.map((m) => m.id));
   const active = members.data?.data.filter((m) => m.isActive) ?? [];
   const hidden = (members.data?.meta.total ?? 0) > (members.data?.data.length ?? 0);

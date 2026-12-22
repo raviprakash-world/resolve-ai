@@ -2,7 +2,9 @@ import { z } from 'zod';
 
 export * from './access.js';
 export * from './auth.js';
+export * from './customers.js';
 export * from './organizations.js';
+export * from './tickets.js';
 
 /** Every failed API call returns this body. Successful calls return `{ data }`. */
 export const apiErrorSchema = z.object({

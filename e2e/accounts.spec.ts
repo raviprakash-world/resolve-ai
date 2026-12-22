@@ -1,31 +1,7 @@
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { emailedLink, newPage, PASSWORD } from './helpers.js';
 
-const MAILPIT = process.env.E2E_MAILPIT_URL ?? 'http://localhost:8025';
-const PASSWORD = 'correct horse battery';
 const run = Date.now();
-
-/** The path and token of the newest link sent to an address. */
-async function emailedLink(page: Page, to: string) {
-  let link: string | undefined;
-  await expect(async () => {
-    const res = await page.request.get(`${MAILPIT}/view/latest.txt`, {
-      params: { query: `to:"${to}"` },
-    });
-    link = (await res.text()).match(/https?:\/\/[^/\s]+(\/\S+#[\w-]+)/)?.[1];
-    expect(link).toBeTruthy();
-  }).toPass({ timeout: 10_000 });
-  return link!;
-}
-
-async function newPage(context: BrowserContext) {
-  const page = await context.newPage();
-  const problems: string[] = [];
-  page.on('pageerror', (e) => problems.push(e.message));
-  page.on('console', (m) => {
-    if (/Content.Security.Policy/i.test(m.text())) problems.push(m.text());
-  });
-  return { page, problems };
-}
 
 test('sign up, invite an agent, work with teams, remove the agent', async ({ browser }) => {
   const adminEmail = `admin-${run}@example.com`;
@@ -52,6 +28,8 @@ test('sign up, invite an agent, work with teams, remove the agent', async ({ bro
   await test.step('create the organization and invite an agent', async () => {
     await admin.getByLabel('Organization name').fill('Acme Support');
     await admin.getByRole('button', { name: 'Create organization' }).click();
+    await expect(admin.getByText('No tickets need work.')).toBeVisible();
+    await admin.getByRole('link', { name: 'Team' }).click();
     await expect(admin.getByRole('cell', { name: /^Ada Admin/ })).toBeVisible();
     await admin.getByRole('button', { name: 'Invite person' }).click();
     await admin.getByLabel('Email').fill(agentEmail);
@@ -66,6 +44,7 @@ test('sign up, invite an agent, work with teams, remove the agent', async ({ bro
     await agent.getByLabel('Your name').fill('Gil Agent');
     await agent.getByLabel('Choose a password').fill(PASSWORD);
     await agent.getByRole('button', { name: 'Create account and join' }).click();
+    await agent.getByRole('link', { name: 'Team' }).click();
     await expect(agent.getByRole('cell', { name: /^Gil Agent/ })).toBeVisible();
     await expect(agent.getByRole('button', { name: 'Invite person' })).toHaveCount(0);
     await expect(agent.getByRole('link', { name: 'Settings' })).toHaveCount(0);

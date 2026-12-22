@@ -13,8 +13,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { useChange } from '@/hooks/use-change';
 import { RoleOptions } from './role-options';
-import { useTeamChange } from './team-api';
 
 export function InviteDialog() {
   const [open, setOpen] = useState(false);
@@ -41,7 +41,7 @@ function InviteForm({ close }: { close: () => void }) {
     resolver: zodResolver(inviteSchema),
     defaultValues: { email: '', role: 'support_agent' as Role },
   });
-  const invite = useTeamChange(() => {
+  const invite = useChange(() => {
     toast.success('Invitation sent');
     close();
   });

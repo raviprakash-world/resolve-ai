@@ -10,15 +10,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useChange } from '@/hooks/use-change';
 import { RoleOptions } from './role-options';
-import { useTeamChange } from './team-api';
 
 export function EditMemberDialog({ member, close }: { member: Member; close: () => void }) {
   const { register, handleSubmit, formState } = useForm({
     resolver: zodResolver(updateMemberSchema),
     defaultValues: { role: member.role, title: member.title, isActive: member.isActive },
   });
-  const save = useTeamChange(() => {
+  const save = useChange(() => {
     toast.success('Member saved');
     close();
   });

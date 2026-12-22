@@ -35,13 +35,16 @@ export async function startApp() {
 
 export class TestApp {
   readonly mails: { to: string; subject: string; text: string }[] = [];
+  mailServerIsUp = true;
   readonly prisma: PrismaService;
   private count = 0;
 
   constructor(readonly app: NestExpressApplication) {
     this.prisma = app.get(PrismaService);
-    app.get(MailService).send = (to, subject, lines) =>
-      void this.mails.push({ to, subject, text: lines.join('\n') });
+    app.get(MailService).deliver = (to, subject, lines) => {
+      if (this.mailServerIsUp) this.mails.push({ to, subject, text: lines.join('\n') });
+      return Promise.resolve(this.mailServerIsUp);
+    };
   }
 
   http() {
@@ -118,7 +121,7 @@ export class Client {
   get = (path: string) => this.call('get', path);
   post = (path: string, body?: object) => this.call('post', path).send(body);
   patch = (path: string, body: object) => this.call('patch', path).send(body);
-  put = (path: string) => this.call('put', path);
+  put = (path: string, body?: object) => this.call('put', path).send(body);
   delete = (path: string) => this.call('delete', path);
 
   async me() {

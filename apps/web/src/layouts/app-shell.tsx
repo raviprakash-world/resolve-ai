@@ -1,5 +1,5 @@
 import type { Me, Membership, Permission } from '@resolveai/shared';
-import { ChevronsUpDown, Settings, Users } from 'lucide-react';
+import { ChevronsUpDown, Contact, Settings, Ticket, Users } from 'lucide-react';
 import {
   Link,
   Navigate,
@@ -44,6 +44,8 @@ export function useWorkspace() {
 }
 
 const NAVIGATION: { to: string; label: string; icon: typeof Users; permission: Permission }[] = [
+  { to: '/tickets', label: 'Tickets', icon: Ticket, permission: 'tickets:read' },
+  { to: '/customers', label: 'Customers', icon: Contact, permission: 'customers:read' },
   { to: '/team', label: 'Team', icon: Users, permission: 'members:read' },
   { to: '/settings', label: 'Settings', icon: Settings, permission: 'organization:update' },
 ];
@@ -128,7 +130,11 @@ function OrganizationMenu({
         <DropdownMenuLabel>Organizations</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={current.organization.id}
-          onValueChange={(organizationId) => usePreferences.setState({ organizationId })}
+          onValueChange={(organizationId) => {
+            usePreferences.setState({ organizationId });
+            // The open ticket or customer does not exist in the other organization.
+            void navigate('/');
+          }}
         >
           {memberships.map(({ organization }) => (
             <DropdownMenuRadioItem key={organization.id} value={organization.id}>

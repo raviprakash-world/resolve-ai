@@ -9,13 +9,24 @@ const TENANT_TABLES = [
   'teams',
   'team_members',
   'audit_logs',
+  'customers',
+  'tickets',
+  'ticket_comments',
+  'ticket_activities',
+  'ticket_assignments',
 ];
 
 describe('tenant isolation', () => {
   let t: TestApp;
   let ours: Client;
   let theirs: Client;
-  let their: { memberId: string; teamId: string; invitationId: string };
+  let their: {
+    memberId: string;
+    teamId: string;
+    invitationId: string;
+    customerId: string;
+    ticketId: string;
+  };
 
   beforeAll(async () => {
     t = await startApp();
@@ -29,7 +40,17 @@ describe('tenant isolation', () => {
     await theirs.post('/invitations', { email: t.newEmail(), role: 'support_agent' }).expect(204);
     const invitations = await theirs.get('/invitations');
     const invitationId = (invitations.body as { data: Invitation[] }).data[0]!.id;
-    their = { memberId, teamId, invitationId };
+    const id = async (path: string, body: object) =>
+      ((await theirs.post(path, body).expect(201)).body as { data: { id: string } }).data.id;
+    const customerId = await id('/customers', { name: 'Secret customer' });
+    const ticketId = await id('/tickets', {
+      customerId,
+      subject: 'Secret ticket',
+      description: 'Secret',
+    });
+    await theirs.post(`/tickets/${ticketId}/assign`, { assigneeId: memberId }).expect(204);
+    await theirs.post(`/tickets/${ticketId}/reply`, { body: 'x', isInternal: true }).expect(204);
+    their = { memberId, teamId, invitationId, customerId, ticketId };
   });
   afterAll(() => t.app.close());
 
@@ -42,10 +63,20 @@ describe('tenant isolation', () => {
   });
 
   it('does not list anything from another organization', async () => {
-    for (const path of ['/members', '/teams', '/invitations']) {
+    for (const path of [
+      '/members',
+      '/teams',
+      '/invitations',
+      '/customers',
+      '/tickets',
+      `/tickets?customerId=${their.customerId}`,
+      `/tickets?teamId=${their.teamId}`,
+      '/tickets/assignees',
+      `/tickets/assignees?teamId=${their.teamId}`,
+    ]) {
       const { text } = await ours.get(path).expect(200);
       expect(text).not.toContain(theirs.email);
-      expect(text).not.toContain('Secret team');
+      expect(text).not.toContain('Secret');
     }
   });
 
@@ -58,7 +89,25 @@ describe('tenant isolation', () => {
     const team = await ours.post('/teams', { name: 'Ours' }).expect(201);
     const { id } = (team.body as { data: Team }).data;
     await ours.put(`/teams/${id}/members/${their.memberId}`).expect(404);
-    await theirs.get('/members').expect(200);
+
+    const reply = { body: 'x', isInternal: true };
+    await ours.get(`/customers/${their.customerId}`).expect(404);
+    await ours.put(`/customers/${their.customerId}`, { name: 'Hacked' }).expect(404);
+    await ours.delete(`/customers/${their.customerId}`).expect(404);
+    await ours.get(`/tickets/${their.ticketId}`).expect(404);
+    await ours.patch(`/tickets/${their.ticketId}`, { subject: 'Hacked' }).expect(404);
+    await ours.post(`/tickets/${their.ticketId}/resolve`).expect(404);
+    await ours.post(`/tickets/${their.ticketId}/reply`, reply).expect(404);
+    await ours.delete(`/tickets/${their.ticketId}`).expect(404);
+    const ticket = { subject: 'x', description: 'x' };
+    await ours.post('/tickets', { ...ticket, customerId: their.customerId }).expect(404);
+    const customer = await ours.post('/customers', { name: 'Ours' }).expect(201);
+    const customerId = (customer.body as { data: { id: string } }).data.id;
+    const own = await ours.post('/tickets', { ...ticket, customerId }).expect(201);
+    const assign = `/tickets/${(own.body as { data: { id: string } }).data.id}/assign`;
+    await ours.post(assign, { assigneeId: their.memberId }).expect(404);
+    await ours.post(assign, { teamId: their.teamId }).expect(404);
+    await ours.post(assign, { teamId: their.teamId, auto: true }).expect(409);
   });
 
   // The rest goes around the services, to prove that the database itself is a second barrier.
@@ -105,11 +154,14 @@ describe('tenant isolation', () => {
     expect(after.every((n) => n === 0)).toBe(true);
   });
 
-  it('gives the API no way to rewrite audit logs, roles or the migration history', async () => {
+  it('gives the API no way to rewrite logs, replies, roles or the migration history', async () => {
     for (const sql of [
       `UPDATE audit_logs SET action = 'x'`,
       `DELETE FROM audit_logs`,
       `DELETE FROM organization_members`,
+      `UPDATE ticket_comments SET body = 'x'`,
+      `DELETE FROM ticket_activities`,
+      `DELETE FROM tickets`,
       `INSERT INTO "_PermissionToRole" VALUES ('members:manage', 'support_agent')`,
       `DELETE FROM _prisma_migrations`,
     ]) {

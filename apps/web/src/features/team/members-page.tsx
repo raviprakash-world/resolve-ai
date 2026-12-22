@@ -1,10 +1,10 @@
 import { type Member, ROLE_LABELS } from '@resolveai/shared';
 import { useState } from 'react';
+import { ListSkeleton, Pagination } from '@/components/list';
 import { QueryError } from '@/components/query-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -31,9 +31,6 @@ export function MembersPage() {
   const members = useMembers(search, page);
   const [editing, setEditing] = useState<Member | null>(null);
 
-  const meta = members.data?.meta;
-  const lastPage = meta ? Math.max(1, Math.ceil(meta.total / meta.pageSize)) : 1;
-
   return (
     <TeamLayout action={canManage && <InviteDialog />}>
       {canManage && <PendingInvitations />}
@@ -51,11 +48,7 @@ export function MembersPage() {
       />
 
       {members.isPending ? (
-        <div className="space-y-3" aria-label="Loading members">
-          <Skeleton className="h-10" />
-          <Skeleton className="h-10" />
-          <Skeleton className="h-10" />
-        </div>
+        <ListSkeleton />
       ) : members.isError ? (
         <QueryError error={members.error} retry={members.refetch} />
       ) : members.data.data.length === 0 ? (
@@ -104,27 +97,7 @@ export function MembersPage() {
         </Table>
       )}
 
-      {lastPage > 1 && (
-        <div className="flex items-center gap-3 text-sm">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
-          >
-            Previous
-          </Button>
-          Page {page} of {lastPage}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= lastPage}
-            onClick={() => setPage(page + 1)}
-          >
-            Next
-          </Button>
-        </div>
-      )}
+      <Pagination meta={members.data?.meta} setPage={setPage} />
 
       {editing && <EditMemberDialog member={editing} close={() => setEditing(null)} />}
     </TeamLayout>

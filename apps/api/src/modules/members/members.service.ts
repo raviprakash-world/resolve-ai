@@ -4,6 +4,7 @@ import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { Actor } from '../access/access.js';
 import { audit } from '../organizations/audit.js';
+import { releaseTickets } from '../tickets/release-tickets.js';
 
 @Injectable()
 export class MembersService {
@@ -58,9 +59,9 @@ export class MembersService {
           message: 'An organization needs at least one active admin',
         });
       }
-      // Tickets are assigned through teams, so an inactive member must not stay in one.
       if (isActive === false) {
         await tx.teamMember.deleteMany({ where: { organizationId, memberId: id } });
+        await releaseTickets(tx, actor, { assigneeId: id });
       }
       await audit(tx, actor, 'member.updated', id, { role, title, isActive });
     });

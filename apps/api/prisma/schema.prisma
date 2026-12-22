@@ -70,32 +70,41 @@ model Permission {
 }
 
 model Organization {
-  id          String               @id @db.Uuid
-  name        String
-  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz
-  members     OrganizationMember[]
-  invitations Invitation[]
-  teams       Team[]
-  auditLogs   AuditLog[]
+  id               String               @id @db.Uuid
+  name             String
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz
+  /// The number of the newest ticket. Raised in the transaction that creates a ticket.
+  lastTicketNumber Int                  @default(0) @map("last_ticket_number")
+  members          OrganizationMember[]
+  customers        Customer[]
+  tickets          Ticket[]
+  invitations      Invitation[]
+  teams            Team[]
+  auditLogs        AuditLog[]
 
   @@map("organizations")
 }
 
 /// A person's place in one organization. Deactivated, never deleted: tickets will point here.
 model OrganizationMember {
-  id             String       @id @default(uuid(7)) @db.Uuid
-  organizationId String       @map("organization_id") @db.Uuid
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  userId         String       @map("user_id") @db.Uuid
-  user           User         @relation(fields: [userId], references: [id])
-  roleKey        String       @map("role_key")
-  role           Role         @relation(fields: [roleKey], references: [key])
-  title          String       @default("")
-  isActive       Boolean      @default(true) @map("is_active")
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
-  teams          TeamMember[]
+  id              String             @id @default(uuid(7)) @db.Uuid
+  organizationId  String             @map("organization_id") @db.Uuid
+  organization    Organization       @relation(fields: [organizationId], references: [id])
+  userId          String             @map("user_id") @db.Uuid
+  user            User               @relation(fields: [userId], references: [id])
+  roleKey         String             @map("role_key")
+  role            Role               @relation(fields: [roleKey], references: [key])
+  title           String             @default("")
+  isActive        Boolean            @default(true) @map("is_active")
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  teams           TeamMember[]
+  assignedTickets Ticket[]           @relation("assignee")
+  createdTickets  Ticket[]           @relation("creator")
+  comments        TicketComment[]
+  activities      TicketActivity[]
+  assignments     TicketAssignment[]
 
   @@unique([organizationId, userId])
   @@unique([organizationId, id])
@@ -126,6 +135,7 @@ model Team {
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
   members        TeamMember[]
+  tickets        Ticket[]
 
   @@unique([organizationId, name])
   @@unique([organizationId, id])
@@ -159,4 +169,134 @@ model AuditLog {
 
   @@index([organizationId, createdAt])
   @@map("audit_logs")
+}
+
+/// Soft-deleted: tickets keep pointing here. The migration adds a unique index on the email of
+/// customers that are not deleted.
+model Customer {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  name           String
+  email          String?
+  phone          String       @default("")
+  company        String       @default("")
+  /// Free labels that divide customers into segments.
+  tags           String[]
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt      DateTime?    @map("deleted_at") @db.Timestamptz
+  tickets        Ticket[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, name])
+  @@map("customers")
+}
+
+enum TicketStatus {
+  open
+  in_progress
+  pending_customer
+  pending_internal
+  resolved
+  closed
+
+  @@map("ticket_status")
+}
+
+/// PostgreSQL sorts by this order.
+enum TicketPriority {
+  low
+  medium
+  high
+  critical
+
+  @@map("ticket_priority")
+}
+
+model Ticket {
+  id             String              @id @default(uuid(7)) @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  organization   Organization        @relation(fields: [organizationId], references: [id])
+  /// Counts from 1 in each organization.
+  number         Int
+  customerId     String              @map("customer_id") @db.Uuid
+  customer       Customer            @relation(fields: [organizationId, customerId], references: [organizationId, id])
+  subject        String
+  description    String
+  /// One of TICKET_CATEGORIES in the shared package. Null until someone classifies the ticket.
+  category       String?
+  subcategory    String              @default("")
+  priority       TicketPriority      @default(medium)
+  status         TicketStatus        @default(open)
+  assigneeId     String?             @map("assignee_id") @db.Uuid
+  assignee       OrganizationMember? @relation("assignee", fields: [organizationId, assigneeId], references: [organizationId, id], onDelete: Restrict)
+  teamId         String?             @map("team_id") @db.Uuid
+  team           Team?               @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict)
+  createdById    String              @map("created_by_id") @db.Uuid
+  createdBy      OrganizationMember  @relation("creator", fields: [organizationId, createdById], references: [organizationId, id])
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  resolvedAt     DateTime?           @map("resolved_at") @db.Timestamptz
+  deletedAt      DateTime?           @map("deleted_at") @db.Timestamptz
+  comments       TicketComment[]
+  activities     TicketActivity[]
+  assignments    TicketAssignment[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, number])
+  @@index([organizationId, status, updatedAt])
+  @@index([organizationId, assigneeId, status])
+  @@index([organizationId, teamId, status])
+  @@index([organizationId, customerId])
+  @@map("tickets")
+}
+
+/// Append-only, like the two tables below: a reply that was sent cannot be changed afterwards.
+model TicketComment {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  ticketId       String             @map("ticket_id") @db.Uuid
+  ticket         Ticket             @relation(fields: [organizationId, ticketId], references: [organizationId, id])
+  authorId       String             @map("author_id") @db.Uuid
+  author         OrganizationMember @relation(fields: [organizationId, authorId], references: [organizationId, id])
+  body           String
+  /// True for a note that the customer must never see.
+  isInternal     Boolean            @map("is_internal")
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([organizationId, ticketId, createdAt])
+  @@map("ticket_comments")
+}
+
+model TicketActivity {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  ticketId       String             @map("ticket_id") @db.Uuid
+  ticket         Ticket             @relation(fields: [organizationId, ticketId], references: [organizationId, id])
+  actorId        String             @map("actor_id") @db.Uuid
+  actor          OrganizationMember @relation(fields: [organizationId, actorId], references: [organizationId, id])
+  /// TicketActivityType in the shared package.
+  type           String
+  /// TicketChange[] in the shared package. Has names, not IDs, so history survives a deleted team.
+  changes        Json
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([organizationId, ticketId, createdAt])
+  @@map("ticket_activities")
+}
+
+/// Who got which ticket when. Automatic assignment takes turns with it.
+model TicketAssignment {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  ticketId       String             @map("ticket_id") @db.Uuid
+  ticket         Ticket             @relation(fields: [organizationId, ticketId], references: [organizationId, id])
+  assigneeId     String             @map("assignee_id") @db.Uuid
+  assignee       OrganizationMember @relation(fields: [organizationId, assigneeId], references: [organizationId, id])
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([organizationId, assigneeId, createdAt])
+  @@index([organizationId, ticketId])
+  @@map("ticket_assignments")
 }

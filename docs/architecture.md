@@ -59,6 +59,16 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
 12. **Database grants are per table.** The API's role gets nothing by default; each migration grants
     what its tables need. An isolation test fails if a table with `organization_id` has no RLS.
 
+13. **Ticket rules live in the shared package** (`nextStatuses`), so the web app offers only what the API
+    accepts. Resolved can be reopened; closed is final.
+14. **Automatic assignment gives a ticket to the least busy active member of its team;** equals take
+    turns. It locks the team row, so tickets that arrive together go to different people.
+15. **Lock order is member, team, ticket.** Keep to it in new code, or transactions can deadlock.
+16. **A reply is emailed first and stored second.** If the mail server refuses it, the agent sees an
+    error and nothing is stored. If the database fails in between, the customer has a reply that the
+    ticket does not show; that is rarer and less harmful than a stored reply that never left.
+17. **Ticket history stores names, not IDs,** so it still reads correctly after a team is deleted.
+
 ## Adding a tenant table
 
 1. Add `organization_id`, and foreign keys that include it.

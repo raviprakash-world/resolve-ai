@@ -8,7 +8,9 @@ export class MailService {
   private readonly transport;
 
   constructor(@Inject(ENV) private readonly env: Env) {
-    this.transport = createTransport(env.SMTP_URL, { from: env.MAIL_FROM });
+    // The defaults are minutes long, and someone may be waiting for deliver().
+    const timeouts = { connectionTimeout: 5_000, greetingTimeout: 5_000, socketTimeout: 10_000 };
+    this.transport = createTransport({ url: env.SMTP_URL, ...timeouts }, { from: env.MAIL_FROM });
   }
 
   /**
@@ -17,9 +19,18 @@ export class MailService {
    * the BullMQ email queue when it arrives in Phase 5.
    */
   send(to: string, subject: string, lines: string[]) {
-    this.transport
-      .sendMail({ to, subject, text: lines.join('\n\n') })
-      .catch((err: Error) => this.logger.error(`Sending mail failed: ${err.message}`));
+    void this.deliver(to, subject, lines);
+  }
+
+  /** Waits for the mail server, and tells whether it accepted the mail. */
+  async deliver(to: string, subject: string, lines: string[]) {
+    try {
+      await this.transport.sendMail({ to, subject, text: lines.join('\n\n') });
+      return true;
+    } catch (err) {
+      this.logger.error(`Sending mail failed: ${(err as Error).message}`);
+      return false;
+    }
   }
 
   /** The token is in the fragment, which browsers never send to servers, so it stays out of logs. */

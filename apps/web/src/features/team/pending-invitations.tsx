@@ -2,7 +2,8 @@ import { type Invitation, ROLE_LABELS } from '@resolveai/shared';
 import { toast } from 'sonner';
 import { QueryError } from '@/components/query-error';
 import { Button } from '@/components/ui/button';
-import { useInvitations, useTeamChange } from './team-api';
+import { useChange } from '@/hooks/use-change';
+import { useInvitations } from './team-api';
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
@@ -26,8 +27,8 @@ export function PendingInvitations() {
 }
 
 function InvitationRow({ invitation: { id, email, role, expiresAt } }: { invitation: Invitation }) {
-  const resend = useTeamChange(() => toast.success('New invitation sent'));
-  const withdraw = useTeamChange(() => toast.success('Invitation withdrawn'));
+  const resend = useChange(() => toast.success('New invitation sent'));
+  const withdraw = useChange(() => toast.success('Invitation withdrawn'));
   const expires = new Date(expiresAt);
   const error = resend.error ?? withdraw.error;
   return (
