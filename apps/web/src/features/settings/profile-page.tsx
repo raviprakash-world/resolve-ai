@@ -9,6 +9,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormError, SubmitButton, TextField } from '@/components/form';
+import { NotificationSettings } from '@/features/notifications/notification-settings';
 import { useWorkspace } from '@/layouts/app-shell';
 import { api, setSession } from '@/lib/api';
 import { queryClient } from '@/lib/query-client';
@@ -22,6 +23,7 @@ export function ProfilePage() {
         <p className="text-muted-foreground">{me.email}</p>
       </div>
       <NameForm name={me.name} />
+      <NotificationSettings />
       <PasswordForm />
     </div>
   );

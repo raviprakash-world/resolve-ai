@@ -6,7 +6,7 @@ import {
   updateTicketSchema,
 } from '@resolveai/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
 import { DeleteDialog } from '@/components/delete-dialog';
@@ -22,6 +22,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { NativeSelectOption } from '@/components/ui/native-select';
+import { readNotifications } from '@/features/notifications/notifications-api';
 import { useChange } from '@/hooks/use-change';
 import { useWorkspace } from '@/layouts/app-shell';
 import { formatDateTime } from '@/lib/dates';
@@ -33,10 +34,18 @@ import { useTicket } from './tickets-api';
 import { isSetByAi, Timeline } from './timeline';
 
 export function TicketPage() {
-  const { can } = useWorkspace();
+  const { can, organizationId } = useWorkspace();
   const id = useParams().id!;
   const { data: ticket, error, refetch } = useTicket(id);
   const resolve = useChange();
+
+  const version = ticket?.updatedAt;
+  useEffect(() => {
+    if (!version || document.hidden) return;
+    // If it fails, the notification just stays unread.
+    readNotifications(organizationId, id).catch(() => {});
+  }, [organizationId, id, version]);
+
   if (error) return <QueryError error={error} retry={refetch} />;
   if (!ticket) return <ListSkeleton />;
 

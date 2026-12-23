@@ -119,6 +119,15 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
 34. **`waiting_since` is the queue.** The AI sets it when it has no answer or a person is asked for, and the
     person's message clears it. Chats without a message for 24 hours leave the queue; their ticket stays.
 
+35. **Notifications are saved with the change they are about**, in one transaction, so none is lost or invented.
+    After the commit, the live connection signals the person and BullMQ sends the email, with retries for
+    about 15 minutes.
+36. **An email is claimed before it is sent** (`notifications.emailed_at`). A job that runs twice sends once.
+    The price: if the process dies in between, that email is lost, but the notification is still in the app.
+    Emails hold the ticket's subject and a link, never what the customer wrote.
+37. **Account emails stay out of the queue.** Jobs are stored in Redis, which would then hold working links for
+    signing in; the database keeps only their hashes. A failed one is logged, and the person asks again.
+
 ## Adding a tenant table
 
 1. Add `organization_id`, and foreign keys that include it.

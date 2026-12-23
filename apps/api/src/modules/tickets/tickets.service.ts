@@ -29,6 +29,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import type { Actor } from '../access/access.js';
 import { messagesInOrder, toChatMessage } from '../chat/chat-message.js';
 import { MailService } from '../mail/mail.service.js';
+import { Notifier } from '../notifications/notifier.js';
 import { audit } from '../organizations/audit.js';
 import { openTicket } from './open-ticket.js';
 import { recordActivity } from './release-tickets.js';
@@ -55,6 +56,7 @@ export class TicketsService {
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly classifier: TicketClassifier,
+    private readonly notifier: Notifier,
   ) {}
 
   list({ organizationId, memberId }: Actor, query: ListTickets): Promise<Page<TicketSummary>> {
@@ -148,21 +150,28 @@ export class TicketsService {
 
   async create(actor: Actor, input: CreateTicket) {
     const { organizationId } = actor;
-    const ticket = await this.prisma.scoped('organization', organizationId, async (tx) => {
-      const customer = await tx.customer.findFirst({
-        where: { id: input.customerId, organizationId, deletedAt: null },
-      });
-      if (!customer) throw new NotFoundException('Customer not found');
-      return openTicket(tx, actor, input);
-    });
+    const { ticket, news } = await this.prisma.scoped(
+      'organization',
+      organizationId,
+      async (tx) => {
+        const customer = await tx.customer.findFirst({
+          where: { id: input.customerId, organizationId, deletedAt: null },
+        });
+        if (!customer) throw new NotFoundException('Customer not found');
+        const ticket = await openTicket(tx, actor, input);
+        const news = await this.notifier.record(tx, actor, 'ticket_created', ticket.id, null);
+        return { ticket, news };
+      },
+    );
+    await this.notifier.deliver(organizationId, news);
     const hasPriority = input.priority !== undefined;
     await this.classifier.enqueue({ organizationId, ticketId: ticket.id, hasPriority });
     return ticket;
   }
 
-  update(actor: Actor, id: string, input: UpdateTicket) {
+  async update(actor: Actor, id: string, input: UpdateTicket) {
     const { organizationId } = actor;
-    return this.prisma.scoped('organization', organizationId, async (tx) => {
+    const news = await this.prisma.scoped('organization', organizationId, async (tx) => {
       const ticket = await lockOpen(tx, organizationId, id);
       const { status } = input;
       const changesStatus = status !== undefined && status !== ticket.status;
@@ -194,19 +203,23 @@ export class TicketsService {
           changes.push({ field: 'assignee', from: ticket.assignee.user.name, to: null });
         }
       }
-      if (changes.length === 0) return;
+      if (changes.length === 0) return [];
       await tx.ticket.update({ where: { id, organizationId }, data });
       await recordActivity(tx, actor, [id], 'updated', changes);
+      const assigneeId = data.assigneeId === null ? null : ticket.assigneeId;
+      if (!changesStatus || !assigneeId) return [];
+      return this.notifier.record(tx, actor, 'ticket_status', id, assigneeId, status);
     });
+    await this.notifier.deliver(organizationId, news);
   }
 
   /**
    * Locks in the order member, team, ticket, like deactivating a member and deleting a team, so
    * these never wait for each other in a circle.
    */
-  assign(actor: Actor, id: string, input: AssignTicket) {
+  async assign(actor: Actor, id: string, input: AssignTicket) {
     const { organizationId } = actor;
-    return this.prisma.scoped('organization', organizationId, async (tx) => {
+    const news = await this.prisma.scoped('organization', organizationId, async (tx) => {
       let { assigneeId } = input;
       if (input.auto) assigneeId = await this.leastBusy(tx, organizationId, id, input.teamId);
       const assignee = assigneeId ? await lockActiveMember(tx, organizationId, assigneeId) : null;
@@ -237,13 +250,16 @@ export class TicketsService {
           await tx.ticketAssignment.create({ data: { organizationId, ticketId: id, assigneeId } });
         }
       }
-      if (changes.length === 0) return;
+      if (changes.length === 0) return [];
       await tx.ticket.update({
         where: { id, organizationId },
         data: { teamId: input.teamId, assigneeId },
       });
       await recordActivity(tx, actor, [id], input.auto ? 'auto_assigned' : 'updated', changes);
+      if (!assigneeId || assigneeId === ticket.assigneeId) return [];
+      return this.notifier.record(tx, actor, 'ticket_assigned', id, assigneeId);
     });
+    await this.notifier.deliver(organizationId, news);
   }
 
   assignees({ organizationId }: Actor, query: ListAssignees): Promise<Assignee[]> {

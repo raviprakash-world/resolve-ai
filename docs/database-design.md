@@ -1,7 +1,7 @@
 # Database design
 
 Built so far: accounts, organizations, members, invitations, teams, the audit log, customers, tickets,
-knowledge documents and the customer chat. The rest is the
+knowledge documents, the customer chat and notifications. The rest is the
 plan; tables arrive with the phase that uses them. `apps/api/prisma/schema.prisma` is the truth.
 
 ```mermaid
@@ -29,8 +29,8 @@ erDiagram
   Ticket |o--o{ Feedback : receives
   Organization ||--o{ KnowledgeDocument : owns
   KnowledgeDocument ||--o{ DocumentChunk : "split into"
-  User ||--o{ Notification : receives
-  User ||--o{ NotificationPreference : sets
+  OrganizationMember ||--o{ Notification : receives
+  Ticket ||--o{ Notification : "is about"
   Organization ||--o{ AuditLog : records
 ```
 
@@ -49,6 +49,8 @@ erDiagram
 - `ChatMessage` is append-only: the API may only change its rating. `Conversation.summary` is the AI's memory.
 - `Ticket.classification` keeps what the AI found, also where a person decided otherwise.
 - `Conversation.agentId` is who answers; null means the AI. `ChatMessage.authorId` is set only for agents.
+- `Notification` belongs to one member; the API may change only `read_at` and `emailed_at`. What a member wants
+  to hear is in `OrganizationMember.notificationSettings`; missing kinds follow the defaults in the code.
 - `Conversation.ticketId` is unique, so a chat becomes one ticket at most.
 - A document has one current version. Its file is in `KnowledgeDocument.content`; older files are not kept.
 - `DocumentChunk` holds its own embedding: one model is in use at a time.
@@ -68,7 +70,7 @@ erDiagram
 | ChatMessage | `(organization_id, conversation_id, created_at)` | Loading a chat |
 | Conversation | `(organization_id, last_message_at)`, `(organization_id, agent_id)` | Chat lists |
 | SLAEvent | `(ticket_id, type, due_at)` unique | A retried job cannot alert twice |
-| Notification | `(user_id, read_at, created_at)` | Notification center |
+| Notification | `(organization_id, member_id, created_at)` | A member's notifications |
 
 Text search uses `ILIKE` without an index: PostgreSQL does not use trigram indexes under row-level
 security. Measured with 100,000 tickets in one organization: lists 40–60 ms, text search about 0.4 s

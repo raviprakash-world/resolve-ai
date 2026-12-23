@@ -7,6 +7,7 @@ import { RateLimiter } from '../access/rate-limit.guard.js';
 import { AiClient, AiError } from '../ai/ai.client.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import { Live } from '../live/live.js';
+import { Notifier } from '../notifications/notifier.js';
 import { openTicket } from '../tickets/open-ticket.js';
 import { TicketClassifier } from '../tickets/ticket-classifier.js';
 import { messagesInOrder, toChatMessage } from './chat-message.js';
@@ -30,6 +31,7 @@ export class ChatService {
     private readonly ai: AiClient,
     private readonly classifier: TicketClassifier,
     private readonly live: Live,
+    private readonly notifier: Notifier,
   ) {}
 
   info(organizationId: string) {
@@ -155,12 +157,13 @@ export class ChatService {
   /** Works without the AI. Never tells whether the email address is already known. */
   async askPerson(organizationId: string, token: string | undefined, contact: Contact) {
     const { name, email, message } = contact;
-    const { ticketNumber, newId, conversationId } = await this.inChat(
+    const { ticketNumber, newId, conversationId, news } = await this.inChat(
       organizationId,
       async (tx) => {
         // The lock makes a second click wait, and then find the first ticket.
         const { id, ticket, agentId, waitingSince } = await lock(tx, organizationId, token);
-        if (ticket) return { ticketNumber: ticket.number, newId: null, conversationId: id };
+        if (ticket)
+          return { ticketNumber: ticket.number, newId: null, conversationId: id, news: [] };
 
         // Anyone can type any address, so a known customer's details stay as they are.
         await tx.customer.createMany({
@@ -170,15 +173,12 @@ export class ChatService {
         const customer = await tx.customer.findFirstOrThrow({
           where: { organizationId, email, deletedAt: null },
         });
-        const opened = await openTicket(
-          tx,
-          { organizationId, memberId: null },
-          {
-            customerId: customer.id,
-            subject: message.split('\n')[0]!.slice(0, 200),
-            description: message,
-          },
-        );
+        const byCustomer = { organizationId, memberId: null };
+        const opened = await openTicket(tx, byCustomer, {
+          customerId: customer.id,
+          subject: message.split('\n')[0]!.slice(0, 200),
+          description: message,
+        });
         await tx.conversation.update({
           where: { id, organizationId },
           data: {
@@ -187,11 +187,13 @@ export class ChatService {
             waitingSince: agentId ? waitingSince : (waitingSince ?? new Date()),
           },
         });
-        return { ticketNumber: opened.number, newId: opened.id, conversationId: id };
+        const news = await this.notifier.record(tx, byCustomer, 'ticket_created', opened.id, null);
+        return { ticketNumber: opened.number, newId: opened.id, conversationId: id, news };
       },
     );
     if (newId) {
       this.live.changed(organizationId, conversationId);
+      await this.notifier.deliver(organizationId, news);
       await this.classifier.enqueue({ organizationId, ticketId: newId, hasPriority: false });
     }
     return { ticketNumber };

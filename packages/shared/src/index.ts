@@ -6,6 +6,7 @@ export * from './chat.js';
 export * from './conversations.js';
 export * from './customers.js';
 export * from './knowledge.js';
+export * from './notifications.js';
 export * from './organizations.js';
 export * from './tickets.js';
 

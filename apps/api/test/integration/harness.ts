@@ -22,6 +22,7 @@ import {
 } from '../../src/modules/ai/ai.client.js';
 import { DocumentIndexer } from '../../src/modules/knowledge/document-indexer.js';
 import { MailService } from '../../src/modules/mail/mail.service.js';
+import { Notifier } from '../../src/modules/notifications/notifier.js';
 import { TicketClassifier } from '../../src/modules/tickets/ticket-classifier.js';
 
 export const PASSWORD = 'correct horse battery';
@@ -78,6 +79,7 @@ export class TestApp {
     };
     app.get(DocumentIndexer).retryDelay = 10;
     app.get(TicketClassifier).retryDelay = 10;
+    app.get(Notifier).retryDelay = 10;
     const ai = app.get(AiClient);
     ai.chunks = async (content) => {
       const during = this.whileReading;

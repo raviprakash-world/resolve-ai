@@ -42,7 +42,7 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 
 - **Answers by email.** Customers cannot answer a reply by email; the email says so. Customer chat in
   Phase 4 is the first way back.
-- **SLA deadline and escalation** (Phase 6), **agent availability** and **assignment notices** (Phase 5).
+- **SLA deadline and escalation** (Phase 6) and **agent availability** (Phase 5).
 - **Custom categories.** The list is fixed in `packages/shared/src/tickets.ts`.
 
 ## Phase 4: verified
@@ -85,7 +85,18 @@ Left out of the knowledge base:
 - [x] Live chat: all customer chats in one place, with a queue of those who wait for a person. An agent
       joins, the AI goes silent, and both sides see messages, typing and who is online at once.
 
-Next: notifications (new tickets, assignments), in the app and by email.
+- [x] Notifications about new tickets, assignments and status changes: in the app at once, and by email if
+      the member wants. Each member chooses per kind and organization.
+
+Next: agent availability, then Phase 6 (SLA, escalation, analytics).
+
+Left out of the notifications:
+
+- **SLA warnings and escalations.** They come with those features in Phase 6.
+- **Assigning a ticket only to a team** tells nobody. Everyone has already heard of the new ticket.
+- **Deleting old notifications.** Add a cleanup job with the other scheduled jobs in Phase 6.
+- **Other organizations.** Someone who works in several sees only the notifications of the open one, and
+  gets emails from all.
 
 Left out of the live chat:
 
@@ -105,8 +116,7 @@ Left out of the suggested replies:
 - The API image is about 760 MB: pnpm installs the Prisma CLI as an optional peer of
   `@prisma/client`. It also brings `mysql2` and `effect`, which `pnpm audit` reports. The API does not use them. Fix
   in Phase 7.
-- Account emails are sent without a queue: a failed one is logged, and the person must ask again. Phase 5
-  moves this to BullMQ (`shortcut:` comment in `mail.service.ts`).
+- Account emails are sent without a queue: a failed one is logged, and the person must ask again (decision 37).
 - `pg` warns that Prisma sends queries of one transaction at the same time. It works with `pg` 8; check
   Prisma's release notes before moving to `pg` 9.
 - A ticket loads its whole timeline at once. Add paging if tickets grow to thousands of entries.

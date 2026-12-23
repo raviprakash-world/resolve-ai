@@ -10,6 +10,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js';
 import { LiveModule } from './modules/live/live.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
 import { TicketsModule } from './modules/tickets/tickets.module.js';
 
@@ -26,6 +27,7 @@ import { TicketsModule } from './modules/tickets/tickets.module.js';
     OrganizationsModule,
     CustomersModule,
     TicketsModule,
+    NotificationsModule,
     KnowledgeModule,
     ChatModule,
   ],

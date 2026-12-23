@@ -92,25 +92,29 @@ model Organization {
 
 /// A person's place in one organization. Deactivated, never deleted: tickets will point here.
 model OrganizationMember {
-  id              String             @id @default(uuid(7)) @db.Uuid
-  organizationId  String             @map("organization_id") @db.Uuid
-  organization    Organization       @relation(fields: [organizationId], references: [id])
-  userId          String             @map("user_id") @db.Uuid
-  user            User               @relation(fields: [userId], references: [id])
-  roleKey         String             @map("role_key")
-  role            Role               @relation(fields: [roleKey], references: [key])
-  title           String             @default("")
-  isActive        Boolean            @default(true) @map("is_active")
-  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz
-  teams           TeamMember[]
-  assignedTickets Ticket[]           @relation("assignee")
-  createdTickets  Ticket[]           @relation("creator")
-  comments        TicketComment[]
-  activities      TicketActivity[]
-  assignments     TicketAssignment[]
-  conversations   Conversation[]
-  chatMessages    ChatMessage[]
+  id                   String             @id @default(uuid(7)) @db.Uuid
+  organizationId       String             @map("organization_id") @db.Uuid
+  organization         Organization       @relation(fields: [organizationId], references: [id])
+  userId               String             @map("user_id") @db.Uuid
+  user                 User               @relation(fields: [userId], references: [id])
+  roleKey              String             @map("role_key")
+  role                 Role               @relation(fields: [roleKey], references: [key])
+  title                String             @default("")
+  isActive             Boolean            @default(true) @map("is_active")
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  teams                TeamMember[]
+  assignedTickets      Ticket[]           @relation("assignee")
+  createdTickets       Ticket[]           @relation("creator")
+  comments             TicketComment[]
+  activities           TicketActivity[]
+  assignments          TicketAssignment[]
+  conversations        Conversation[]
+  chatMessages         ChatMessage[]
+  /// NotificationSettings in the shared package. Has only what the member has chosen.
+  notificationSettings Json               @default("{}") @map("notification_settings")
+  notifications        Notification[]     @relation("recipient")
+  causedNotifications  Notification[]     @relation("actor")
 
   @@unique([organizationId, userId])
   @@unique([organizationId, id])
@@ -252,6 +256,7 @@ model Ticket {
   activities     TicketActivity[]
   assignments    TicketAssignment[]
   conversation   Conversation?
+  notifications  Notification[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, number])
@@ -310,6 +315,30 @@ model TicketAssignment {
   @@index([organizationId, assigneeId, createdAt])
   @@index([organizationId, ticketId])
   @@map("ticket_assignments")
+}
+
+/// Tells one member about a ticket. The API's database role can change only the two marks.
+model Notification {
+  id             String              @id @default(uuid(7)) @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  memberId       String              @map("member_id") @db.Uuid
+  member         OrganizationMember  @relation("recipient", fields: [organizationId, memberId], references: [organizationId, id])
+  /// NotificationKind in the shared package.
+  kind           String
+  ticketId       String              @map("ticket_id") @db.Uuid
+  ticket         Ticket              @relation(fields: [organizationId, ticketId], references: [organizationId, id])
+  /// Null for the customer.
+  actorId        String?             @map("actor_id") @db.Uuid
+  actor          OrganizationMember? @relation("actor", fields: [organizationId, actorId], references: [organizationId, id], onDelete: Restrict)
+  /// The new status, for ticket_status.
+  status         TicketStatus?
+  readAt         DateTime?           @map("read_at") @db.Timestamptz
+  /// Set before the email is sent, so it is never sent twice.
+  emailedAt      DateTime?           @map("emailed_at") @db.Timestamptz
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([organizationId, memberId, createdAt])
+  @@map("notifications")
 }
 
 enum DocumentStatus {

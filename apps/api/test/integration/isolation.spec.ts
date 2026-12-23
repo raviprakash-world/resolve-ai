@@ -18,6 +18,7 @@ const TENANT_TABLES = [
   'document_chunks',
   'conversations',
   'chat_messages',
+  'notifications',
 ];
 
 describe('tenant isolation', () => {
@@ -60,6 +61,11 @@ describe('tenant isolation', () => {
     const upload = await theirs
       .upload('post', '/knowledge/documents', 'Secret.txt', 'Secret words')
       .expect(201);
+    // Tells our second person about a ticket.
+    const colleague = await t.newMember(theirs, 'support_agent');
+    await theirs
+      .post(`/tickets/${ticketId}/assign`, { assigneeId: await colleague.memberId() })
+      .expect(204);
     const documentId = (upload.body as { data: { id: string } }).data.id;
     await theirs.indexed('Secret.txt');
     await theirs.patch(`/knowledge/documents/${documentId}`, { isPublic: true }).expect(204);
@@ -92,6 +98,7 @@ describe('tenant isolation', () => {
       '/tickets/assignees',
       `/tickets/assignees?teamId=${their.teamId}`,
       '/conversations?filter=all',
+      '/notifications',
       '/knowledge/documents',
       '/knowledge/search?question=secret words',
     ]) {
@@ -216,6 +223,7 @@ describe('tenant isolation', () => {
       `UPDATE document_chunks SET text = 'x'`,
       `UPDATE chat_messages SET text = 'x'`,
       `DELETE FROM chat_messages`,
+      `UPDATE notifications SET member_id = actor_id`,
       `INSERT INTO "_PermissionToRole" VALUES ('members:manage', 'support_agent')`,
       `DELETE FROM _prisma_migrations`,
     ]) {

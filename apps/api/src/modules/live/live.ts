@@ -36,8 +36,8 @@ const memberRoom = (memberId: string) => `member:${memberId}`;
 const visitorRoom = (organizationId: string, id: string) => `visitor:${organizationId}:${id}`;
 
 /**
- * Tells open pages that a chat has changed. They then load it through the API, which checks every
- * request, so nothing that was said ever goes through here.
+ * Tells open pages that something has changed. They then load it through the API, which checks every
+ * request, so no content ever goes through here.
  *
  * shortcut: reaches only pages connected to this process; add the Socket.IO Redis adapter before
  * running several API instances.
@@ -89,6 +89,11 @@ export class Live implements OnApplicationBootstrap, BeforeApplicationShutdown {
     this.io
       ?.to([teamRoom(organizationId), visitorRoom(organizationId, conversationId)])
       .emit('changed', { conversationId });
+  }
+
+  /** Something is new, or was read, in these members' notifications. Call it after the commit. */
+  notified(memberIds: string[]) {
+    if (memberIds.length > 0) this.io?.to(memberIds.map(memberRoom)).emit('notified');
   }
 
   isOnline(organizationId: string, conversationId: string) {

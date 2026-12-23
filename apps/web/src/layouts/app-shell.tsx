@@ -1,6 +1,8 @@
 import type { Me, Membership, Permission } from '@resolveai/shared';
 import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import {
+  Bell,
   BookOpen,
   ChevronsUpDown,
   Contact,
@@ -18,6 +20,7 @@ import {
   useLocation,
   useNavigate,
   useOutletContext,
+  useSearchParams,
 } from 'react-router';
 import { QueryError } from '@/components/query-error';
 import { Badge } from '@/components/ui/badge';
@@ -33,6 +36,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { conversationsQuery, useTeamSocket } from '@/features/conversations/conversations-api';
+import { useNotifier } from '@/features/notifications/notifications-api';
 import { signOut, useMe } from '@/features/auth/session';
 import { RequestError } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -61,6 +65,7 @@ export function useWorkspace() {
 const NAVIGATION: { to: string; label: string; icon: typeof Users; permission: Permission }[] = [
   { to: '/tickets', label: 'Tickets', icon: Ticket, permission: 'tickets:read' },
   { to: '/chats', label: 'Chats', icon: MessagesSquare, permission: 'tickets:read' },
+  { to: '/notifications', label: 'Notifications', icon: Bell, permission: 'tickets:read' },
   { to: '/customers', label: 'Customers', icon: Contact, permission: 'customers:read' },
   { to: '/knowledge', label: 'Knowledge', icon: BookOpen, permission: 'knowledge:read' },
   { to: '/team', label: 'Team', icon: Users, permission: 'members:read' },
@@ -70,7 +75,24 @@ const NAVIGATION: { to: string; label: string; icon: typeof Users; permission: P
 export function AppShell() {
   const me = useMe();
   const location = useLocation();
-  const organizationId = usePreferences((s) => s.organizationId);
+  const [params, setParams] = useSearchParams();
+  const storedId = usePreferences((s) => s.organizationId);
+  // Links in emails say which organization they are about.
+  const linkedId = params.get('organization');
+  const organizationId = linkedId ?? storedId;
+  useEffect(() => {
+    if (!linkedId || !me.data) return; // sign in first, and keep the address
+    if (me.data.memberships.some((m) => m.organization.id === linkedId)) {
+      usePreferences.setState({ organizationId: linkedId });
+    }
+    setParams(
+      (old) => {
+        old.delete('organization');
+        return old;
+      },
+      { replace: true },
+    );
+  }, [linkedId, me.data, setParams]);
 
   if (me.error) {
     if (me.error instanceof RequestError && me.error.status === 401) {
@@ -100,13 +122,20 @@ function Shell({ me, membership }: Omit<Workspace, 'socket'>) {
     ...conversationsQuery(organizationId, 'pageSize=1', socket !== null),
     enabled: canRead,
   });
-  const count = waiting.data?.meta.total ?? 0;
+  const unread = useNotifier(organizationId, socket);
+  const counts: Record<string, { count: number; of: string }> = {
+    '/chats': { count: waiting.data?.meta.total ?? 0, of: 'waiting' },
+    '/notifications': { count: unread, of: 'unread' },
+  };
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
-      <header className="flex items-center gap-2 border-b bg-card px-3 py-2 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:flex-col md:items-stretch md:gap-4 md:border-r md:border-b-0 md:py-4">
+      <header className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:gap-4 md:border-r md:border-b-0 md:py-4">
         <OrganizationMenu current={membership} memberships={me.memberships} />
-        <nav aria-label="Main" className="flex gap-1 md:flex-1 md:flex-col">
+        <nav
+          aria-label="Main"
+          className="flex gap-1 max-md:order-last max-md:w-full max-md:justify-between md:flex-1 md:flex-col"
+        >
           {NAVIGATION.filter((n) => membership.permissions.includes(n.permission)).map(
             ({ to, label, icon: Icon }) => (
               <NavLink
@@ -120,11 +149,11 @@ function Shell({ me, membership }: Omit<Workspace, 'socket'>) {
                 }
               >
                 <Icon aria-hidden className="size-4" />
-                <span className="max-sm:sr-only">{label}</span>
-                {to === '/chats' && count > 0 && (
+                <span className="max-md:sr-only">{label}</span>
+                {!!counts[to]?.count && (
                   <Badge className="ml-auto">
-                    {count}
-                    <span className="sr-only"> waiting</span>
+                    {counts[to].count}
+                    <span className="sr-only"> {counts[to].of}</span>
                   </Badge>
                 )}
               </NavLink>

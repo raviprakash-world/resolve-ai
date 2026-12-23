@@ -81,6 +81,48 @@ test('customer, ticket, assignment, note, reply by email, resolve', async ({ bro
     expect(await mail.text()).not.toContain('finance');
   });
 
+  await test.step('a colleague hears about a ticket at once and by email', async () => {
+    const colleague = `ned-${run}@example.com`;
+    await page.getByRole('link', { name: 'Team' }).click();
+    await page.getByRole('button', { name: 'Invite person' }).click();
+    await page.getByLabel('Email').fill(colleague);
+    await page.getByRole('button', { name: 'Send invitation' }).click();
+    const invitation = await emailedLink(page, colleague);
+    const ned = await newPage(await browser.newContext());
+    await ned.page.goto(invitation);
+    await ned.page.getByLabel('Your name').fill('Ned Helper');
+    await ned.page.getByLabel('Choose a password').fill(PASSWORD);
+    await ned.page.getByRole('button', { name: 'Create account and join' }).click();
+    await expect(ned.page.getByRole('heading', { name: 'Tickets' })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Tickets' }).click();
+    await page.getByRole('link', { name: 'Charged twice' }).click();
+    await page.getByRole('button', { name: 'Reassign' }).click();
+    await page.getByRole('dialog').getByLabel('Team').selectOption({ label: 'No team' });
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /Ned Helper/ })
+      .click();
+
+    await expect(ned.page.getByText('Tia Lead assigned a ticket to you')).toBeVisible();
+    await ned.page.getByRole('link', { name: 'Notifications 1 unread' }).click();
+    await expect(ned.page.getByRole('listitem').getByText('Unread')).toBeVisible();
+
+    const link = await emailedLink(ned.page, colleague, /(\/tickets\/\S+)/);
+    expect(link).toContain('?organization=');
+    await ned.page.goto(link);
+    await expect(ned.page.getByRole('heading', { name: 'Charged twice' })).toBeVisible();
+    await expect(ned.page).toHaveURL(/\/tickets\/[\w-]+$/);
+    await expect(ned.page.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
+
+    await ned.page.goto('/profile');
+    await ned.page.getByLabel('Someone changes the status of my ticket').selectOption('off');
+    await expect(ned.page.getByLabel('Someone changes the status of my ticket')).toBeEnabled();
+    await ned.page.reload();
+    await expect(ned.page.getByLabel('Someone changes the status of my ticket')).toHaveValue('off');
+    expect(ned.problems).toEqual([]);
+  });
+
   await test.step('resolve it, and find it again', async () => {
     await page.getByRole('button', { name: 'Resolve' }).click();
     await expect(page.getByLabel('Status')).toHaveValue('resolved');

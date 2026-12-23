@@ -13,6 +13,7 @@ import { ConversationsPage } from '@/features/conversations/conversations-page';
 import { CustomerPage } from '@/features/customers/customer-page';
 import { CustomersPage } from '@/features/customers/customers-page';
 import { KnowledgePage } from '@/features/knowledge/knowledge-page';
+import { NotificationsPage } from '@/features/notifications/notifications-page';
 import { CreateOrganizationPage } from '@/features/settings/create-organization-page';
 import { ProfilePage } from '@/features/settings/profile-page';
 import { SettingsPage } from '@/features/settings/settings-page';
@@ -51,6 +52,7 @@ const router = createBrowserRouter([
       { path: '/tickets/:id', element: <TicketPage /> },
       { path: '/chats', element: <ConversationsPage /> },
       { path: '/chats/:id', element: <ConversationPage /> },
+      { path: '/notifications', element: <NotificationsPage /> },
       { path: '/customers', element: <CustomersPage /> },
       { path: '/customers/:id', element: <CustomerPage /> },
       { path: '/knowledge', element: <KnowledgePage /> },

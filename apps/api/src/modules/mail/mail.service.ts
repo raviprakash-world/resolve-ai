@@ -15,8 +15,8 @@ export class MailService {
 
   /**
    * Returns before the mail is sent, so response times do not reveal which accounts exist.
-   * shortcut: a failed or interrupted send is only logged and the person must ask again; move to
-   * the BullMQ email queue when it arrives in Phase 5.
+   * shortcut: a failed or interrupted send is only logged and the person must ask again. Not in
+   * the job queue, because Redis would then hold working sign-in links; encrypt them first.
    */
   send(to: string, subject: string, lines: string[]) {
     void this.deliver(to, subject, lines);
