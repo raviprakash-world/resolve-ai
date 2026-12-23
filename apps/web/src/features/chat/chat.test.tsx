@@ -1,6 +1,6 @@
 import type { ChatMessage } from '@resolveai/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -9,11 +9,20 @@ import { queryClient } from '@/lib/query-client';
 import { ChatPage } from './chat-page';
 
 const publicApi = vi.hoisted(() => vi.fn());
+const live = vi.hoisted(() => ({ onChange: () => {} }));
+vi.mock('@/lib/socket', () => ({
+  useSocket: (_key: unknown, _auth: unknown, onChange: () => void) => {
+    live.onChange = onChange;
+    return null;
+  },
+  useTyping: () => ({ isTyping: false, sendTyping: vi.fn() }),
+}));
 vi.mock('@/lib/api', async (original) => ({ ...(await original<object>()), publicApi }));
 
 const message = (more: Partial<ChatMessage>): ChatMessage => ({
   id: crypto.randomUUID(),
   role: 'assistant',
+  by: null,
   text: 'x',
   at: new Date().toISOString(),
   sources: [],
@@ -104,4 +113,27 @@ it('says so when the chat is off', async () => {
   answers['/chat/org'] = new RequestError(404, 'NOT_FOUND', 'x');
   await expect(open()).rejects.toThrow();
   expect(screen.getByText('This chat is not available')).toBeVisible();
+});
+
+it('shows a person who joins, and what they write, once', async () => {
+  sessionStorage.setItem('/chat/org', 'secret');
+  const question = message({ role: 'customer', text: 'Hello?' });
+  const chat = { messages: [question], ticketNumber: null, agentName: null };
+  answers['/chat/org/messages'] = { data: chat };
+  await open();
+  expect(await screen.findByText('Hello?')).toBeVisible();
+
+  const reply = message({ role: 'agent', by: 'Ann', text: '<b>Hi</b>', followUps: ['x'] });
+  answers['/chat/org/messages'] = {
+    data: { ...chat, messages: [question, reply], agentName: 'Ann' },
+  };
+  act(() => live.onChange());
+  expect(await screen.findByText('You are talking to Ann.')).toBeVisible();
+  expect(screen.getByText('<b>Hi</b>')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'x' })).toBeNull();
+
+  // The answer to a message can arrive after an update that already has it.
+  answers['/chat/org/messages'] = { data: [reply] };
+  await ask('Thanks');
+  expect(await screen.findAllByText('<b>Hi</b>')).toHaveLength(1);
 });

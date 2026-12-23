@@ -23,7 +23,10 @@ export interface ChatSource {
 
 export interface ChatMessage {
   id: string;
-  role: 'customer' | 'assistant';
+  /** agent: a person from the company. */
+  role: 'customer' | 'assistant' | 'agent';
+  /** The person's name. Null for the others. */
+  by: string | null;
   text: string;
   at: string;
   sources: ChatSource[];
@@ -37,4 +40,6 @@ export interface Chat {
   messages: ChatMessage[];
   /** Set once a person has been asked for help. */
   ticketNumber: number | null;
+  /** The person who answers instead of the AI. */
+  agentName: string | null;
 }

@@ -4,6 +4,7 @@ import {
   Get,
   Headers,
   HttpCode,
+  Ip,
   Param,
   ParseUUIDPipe,
   Post,
@@ -49,15 +50,18 @@ export class ChatController {
   }
 
   @Post('messages')
-  @RateLimit({ max: 60, seconds: 3600 })
+  @RateLimit({ max: 300, seconds: 3600 })
   @ApiHeader({ name: 'x-conversation-token' })
-  @ApiOperation({ summary: 'Answers a question. Returns the question and the answer as stored' })
+  @ApiOperation({
+    summary: 'Answers a question. Returns what was stored: only the question if a person answers',
+  })
   async ask(
     @OrganizationId() organizationId: string,
     @Body({ schema: chatMessageSchema }) { text }: { text: string },
+    @Ip() ip: string,
     @Token() token?: string,
   ) {
-    return { data: await this.chat.ask(organizationId, token, text) };
+    return { data: await this.chat.ask(organizationId, token, text, ip) };
   }
 
   @Put('messages/:id/feedback')

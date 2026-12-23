@@ -110,6 +110,15 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
 31. **The AI never gets the customer's name for a draft.** With a German name it answered English
     customers in German. It writes `{name}`, and the AI service fills it in.
 
+32. **In a live chat either the AI or one person answers, never both.** `conversations.agent_id` says who. The
+    chat is locked while a message is stored, so an answer that the AI finishes after a person has joined
+    is dropped. Anyone in the team can hand a forgotten chat back to the AI, and then join it.
+33. **Live connections carry no content.** Socket.IO only says that a chat has changed, and the page loads it
+    through the API, which checks every request. Without WebSockets the pages ask every few seconds.
+    Connections use the access token or the conversation token, and end when the access token does.
+34. **`waiting_since` is the queue.** The AI sets it when it has no answer or a person is asked for, and the
+    person's message clears it. Chats without a message for 24 hours leave the queue; their ticket stays.
+
 ## Adding a tenant table
 
 1. Add `organization_id`, and foreign keys that include it.

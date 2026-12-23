@@ -95,6 +95,38 @@ test('share a document, chat as a visitor, ask a person, see the ticket', async 
     }
   });
 
+  await test.step('a person joins, and both sides talk without reloading', async () => {
+    const guest = visitor.page;
+    const waiting = page.getByRole('link', { name: /^Chats 1 waiting$/ });
+    await expect(waiting).toBeVisible();
+    await waiting.click();
+    await page.getByRole('link', { name: 'Noor Haddad' }).click();
+    await expect(page.getByText(/^Online · The AI answers/)).toBeVisible();
+    await expect(page.getByText('Asked for a person: My parcel arrived broken')).toBeVisible();
+    await page.getByRole('button', { name: 'Join chat' }).click();
+    await expect(guest.getByText('You are talking to Cleo Chat.')).toBeVisible();
+
+    await guest.getByLabel('Your question').pressSequentially('Are you there?');
+    await expect(page.getByText('The customer is typing')).toBeAttached();
+    await page.getByLabel('Your message').fill('Hello Noor');
+    await page.keyboard.press('Enter');
+    await expect(guest.getByRole('log')).toContainText('Hello Noor');
+    await guest.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.getByRole('log')).toContainText('Are you there?');
+    await expect(waiting).toBeVisible();
+    await page.getByLabel('Your message').fill('Yes, I am');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(guest.getByRole('log')).toContainText('Yes, I am');
+    await expect(waiting).toBeHidden();
+
+    await page.getByRole('button', { name: 'Hand back to the AI' }).click();
+    await expect(guest.getByText(/^AI assistant\./)).toBeVisible();
+    await guest.goto('about:blank');
+    await expect(page.getByText(/^Not in the chat now/)).toBeVisible();
+    await page.getByRole('link', { name: 'Ticket #1' }).click();
+    await expect(page.getByText('Yes, I am')).toBeVisible();
+  });
+
   await test.step('the AI drafts a reply, the agent edits and sends it', async () => {
     await page.getByRole('button', { name: 'Suggest reply' }).click();
     const draft = page.getByRole('region', { name: 'Suggested reply' });

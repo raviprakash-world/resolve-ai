@@ -6,7 +6,7 @@ Multi-tenant customer support platform with an AI assistant, a knowledge base, t
 
 **Status: Phase 3 of 7.** People can sign up, create organizations, invite staff, manage teams, keep
 customer records, work on tickets and search their own documents. Their customers can ask an AI assistant on a public
-chat link, and reach a person from there. The AI sorts new tickets by category and priority, and drafts replies for the team. See [docs/PROGRESS.md](docs/PROGRESS.md).
+chat link, and reach a person from there. The AI sorts new tickets by category and priority, and drafts replies for the team. People can join a chat and answer live. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 | Part | Stack |
 |---|---|

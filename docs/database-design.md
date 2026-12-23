@@ -48,6 +48,7 @@ erDiagram
 - Comments, activities and assignments are append-only: the API's database role cannot change them.
 - `ChatMessage` is append-only: the API may only change its rating. `Conversation.summary` is the AI's memory.
 - `Ticket.classification` keeps what the AI found, also where a person decided otherwise.
+- `Conversation.agentId` is who answers; null means the AI. `ChatMessage.authorId` is set only for agents.
 - `Conversation.ticketId` is unique, so a chat becomes one ticket at most.
 - A document has one current version. Its file is in `KnowledgeDocument.content`; older files are not kept.
 - `DocumentChunk` holds its own embedding: one model is in use at a time.
@@ -65,6 +66,7 @@ erDiagram
 | Customer | `(organization_id, lower(email))` unique, only live customers | One profile per email address |
 | Ticket | `(organization_id, number)` unique | Readable ticket numbers |
 | ChatMessage | `(organization_id, conversation_id, created_at)` | Loading a chat |
+| Conversation | `(organization_id, last_message_at)`, `(organization_id, agent_id)` | Chat lists |
 | SLAEvent | `(ticket_id, type, due_at)` unique | A retried job cannot alert twice |
 | Notification | `(user_id, read_at, created_at)` | Notification center |
 

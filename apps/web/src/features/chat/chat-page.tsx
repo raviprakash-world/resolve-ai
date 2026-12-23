@@ -1,14 +1,14 @@
-import { chatMessageSchema } from '@resolveai/shared';
 import { useQuery } from '@tanstack/react-query';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { FormError } from '@/components/form';
 import { ListSkeleton } from '@/components/list';
+import { MessageBox, TypingDots } from '@/components/message-box';
 import { QueryError } from '@/components/query-error';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { PublicLayout } from '@/layouts/public-layout';
 import { publicApi, RequestError } from '@/lib/api';
+import { useTyping } from '@/lib/socket';
 import { ContactForm } from './contact-form';
 import { CustomerBubble, Message } from './message';
 import { useChat } from './use-chat';
@@ -48,31 +48,24 @@ export function ChatPage() {
 }
 
 function ChatWindow({ organizationId, company }: { organizationId: string; company: string }) {
-  const { chat, isLoading, loadError, reload, ask, askPerson, rate, restart } =
+  const { chat, isLoading, loadError, reload, ask, askPerson, rate, restart, socket } =
     useChat(organizationId);
   const [text, setText] = useState('');
   const [wantsPerson, setWantsPerson] = useState(false);
-  const { messages, ticketNumber } = chat;
+  const { messages, ticketNumber, agentName } = chat;
   const last = messages.at(-1);
+  const { isTyping, sendTyping } = useTyping(socket, undefined, last?.id);
   // Not stored yet: on its way, or it failed.
   const unsent = ask.isPending || ask.isError ? ask.variables : undefined;
 
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length, unsent, ask.isError, ticketNumber, wantsPerson]);
+  }, [messages.length, unsent, ask.isError, ticketNumber, wantsPerson, isTyping]);
 
-  const canSend = !ask.isPending && !isLoading && chatMessageSchema.safeParse({ text }).success;
-  const send = () => {
-    if (!canSend) return;
-    ask.mutate(text.trim());
+  const send = (message: string) => {
+    ask.mutate(message);
     setText('');
-  };
-  const onKeyDown = (e: KeyboardEvent) => {
-    // While an input method is composing, Enter picks a word.
-    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
-    e.preventDefault();
-    send();
   };
   const talk = (
     <Button variant="outline" size="sm" onClick={() => setWantsPerson(true)}>
@@ -85,7 +78,11 @@ function ChatWindow({ organizationId, company }: { organizationId: string; compa
       <header className="flex items-center justify-between gap-4 border-b px-4 py-3">
         <div className="min-w-0">
           <h1 className="truncate font-semibold">{company}</h1>
-          <p className="text-sm text-muted-foreground">AI assistant. It can make mistakes.</p>
+          <p aria-live="polite" className="text-sm text-muted-foreground">
+            {agentName
+              ? `You are talking to ${agentName}.`
+              : 'AI assistant. It can make mistakes. Our team can read this chat.'}
+          </p>
         </div>
         {(messages.length > 0 || ticketNumber !== null) && (
           <Button
@@ -121,8 +118,12 @@ function ChatWindow({ organizationId, company }: { organizationId: string; compa
                 />
               ))}
               {unsent !== undefined && <CustomerBubble text={unsent} />}
-              {ask.isPending && <Typing />}
             </ol>
+            {isTyping ? (
+              <TypingDots who={agentName ?? 'Our team'} />
+            ) : (
+              ask.isPending && !agentName && <TypingDots who="The assistant" />
+            )}
           </>
         )}
         {ask.isError && (
@@ -136,7 +137,7 @@ function ChatWindow({ organizationId, company }: { organizationId: string; compa
             </div>
           </div>
         )}
-        {last && unsent === undefined && (
+        {last && unsent === undefined && !agentName && (
           <div className="mt-4 flex flex-wrap gap-2">
             {last.followUps.map((question) => (
               <Button
@@ -155,8 +156,9 @@ function ChatWindow({ organizationId, company }: { organizationId: string; compa
         <FormError error={rate.error} />
         {ticketNumber !== null && (
           <p role="status" className="mt-6 rounded-lg border bg-card p-4">
-            Your request is with our team. A person will answer you by email. Your ticket number is{' '}
-            <strong>#{ticketNumber}</strong>.
+            {!agentName &&
+              'Your request is with our team. A person will answer you by email, or here while this page is open. '}
+            Your ticket number is <strong>#{ticketNumber}</strong>.
           </p>
         )}
         <div ref={end} />
@@ -181,55 +183,29 @@ function ChatWindow({ organizationId, company }: { organizationId: string; compa
           />
         ) : (
           <div className="grid gap-3">
-            <form
-              className="flex items-end gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                send();
+            <MessageBox
+              label="Your question"
+              placeholder={agentName ? 'Write a message' : 'Ask a question'}
+              text={text}
+              setText={(value) => {
+                setText(value);
+                if (agentName) sendTyping();
               }}
-            >
-              <Textarea
-                aria-label="Your question"
-                placeholder="Ask a question"
-                rows={1}
-                maxLength={1_000}
-                className="max-h-40 min-h-9"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={onKeyDown}
-              />
-              <Button type="submit" disabled={!canSend}>
-                Send
-              </Button>
-            </form>
+              disabled={ask.isPending || isLoading}
+              send={send}
+            />
             {ticketNumber === null && (
               <button
                 type="button"
                 className="w-fit text-sm text-muted-foreground underline"
                 onClick={() => setWantsPerson(true)}
               >
-                Talk to a person
+                {agentName ? 'Leave your contact details' : 'Talk to a person'}
               </button>
             )}
           </div>
         )}
       </footer>
     </>
-  );
-}
-
-function Typing() {
-  return (
-    <li className="flex gap-1 py-2">
-      <span className="sr-only">The assistant is typing</span>
-      {[0, 150, 300].map((delay) => (
-        <span
-          key={delay}
-          aria-hidden
-          className="size-2 animate-pulse rounded-full bg-muted-foreground"
-          style={{ animationDelay: `${delay}ms` }}
-        />
-      ))}
-    </li>
   );
 }

@@ -67,8 +67,6 @@ Left out of the ticket sorting:
 
 Left out of the customer chat:
 
-- **All conversations in one place.** The team sees a chat only once it is a ticket (Phase 5).
-- **Live answers from a person in the chat** (Phase 5). Today they answer by email.
 - **Confirming the visitor's email address.** The ticket warns about it.
 - **Embedding the chat in another website.** It has its own page for now.
 - **Deleting old conversations.** They are kept until a retention period is decided.
@@ -84,10 +82,17 @@ Left out of the knowledge base:
 - [x] Suggested replies: a summary, a draft with its sources and the next step. The agent takes the
       draft over, asks for another one or dismisses it, then edits and sends it.
 
-Next:
+- [x] Live chat: all customer chats in one place, with a queue of those who wait for a person. An agent
+      joins, the AI goes silent, and both sides see messages, typing and who is online at once.
 
-1. Live chat between customers and the team, with all conversations in one place.
-2. Notifications.
+Next: notifications (new tickets, assignments), in the app and by email.
+
+Left out of the live chat:
+
+- **Several API instances.** Live updates reach only pages connected to the same one. Add the Socket.IO
+  Redis adapter first (`shortcut:` comment in `live.ts`).
+- **Agent availability**, so customers can see whether someone is there.
+- **Files and pictures** in the chat, and AI drafts inside it (they work in the ticket).
 
 Left out of the suggested replies:
 
@@ -102,5 +107,7 @@ Left out of the suggested replies:
   in Phase 7.
 - Account emails are sent without a queue: a failed one is logged, and the person must ask again. Phase 5
   moves this to BullMQ (`shortcut:` comment in `mail.service.ts`).
+- `pg` warns that Prisma sends queries of one transaction at the same time. It works with `pg` 8; check
+  Prisma's release notes before moving to `pg` 9.
 - A ticket loads its whole timeline at once. Add paging if tickets grow to thousands of entries.
 - Images use floating minor tags such as `redis:8-alpine`. Pin digests in Phase 7.

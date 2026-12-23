@@ -30,7 +30,7 @@ export function ContactForm({
       onSubmit={(e) => void handleSubmit(send)(e)}
     >
       <p className="text-sm text-muted-foreground">
-        A person reads this chat and answers you by email.
+        A person reads this chat and answers you here or by email.
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField

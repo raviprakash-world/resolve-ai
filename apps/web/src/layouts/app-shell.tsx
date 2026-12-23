@@ -1,5 +1,15 @@
 import type { Me, Membership, Permission } from '@resolveai/shared';
-import { BookOpen, ChevronsUpDown, Contact, Settings, Ticket, Users } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  BookOpen,
+  ChevronsUpDown,
+  Contact,
+  MessagesSquare,
+  Settings,
+  Ticket,
+  Users,
+} from 'lucide-react';
+import type { Socket } from 'socket.io-client';
 import {
   Link,
   Navigate,
@@ -10,6 +20,7 @@ import {
   useOutletContext,
 } from 'react-router';
 import { QueryError } from '@/components/query-error';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -21,6 +32,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { conversationsQuery, useTeamSocket } from '@/features/conversations/conversations-api';
 import { signOut, useMe } from '@/features/auth/session';
 import { RequestError } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -29,14 +41,17 @@ import { type Theme, usePreferences } from '@/stores/preferences';
 interface Workspace {
   me: Me;
   membership: Membership;
+  /** Null while there is no live connection. */
+  socket: Socket | null;
 }
 
 /** The signed-in person and the open organization, for every page inside AppShell. */
 export function useWorkspace() {
-  const { me, membership } = useOutletContext<Workspace>();
+  const { me, membership, socket } = useOutletContext<Workspace>();
   return {
     me,
     membership,
+    socket,
     organizationId: membership.organization.id,
     // Only hides what would fail: the API checks every call itself.
     can: (permission: Permission) => membership.permissions.includes(permission),
@@ -45,6 +60,7 @@ export function useWorkspace() {
 
 const NAVIGATION: { to: string; label: string; icon: typeof Users; permission: Permission }[] = [
   { to: '/tickets', label: 'Tickets', icon: Ticket, permission: 'tickets:read' },
+  { to: '/chats', label: 'Chats', icon: MessagesSquare, permission: 'tickets:read' },
   { to: '/customers', label: 'Customers', icon: Contact, permission: 'customers:read' },
   { to: '/knowledge', label: 'Knowledge', icon: BookOpen, permission: 'knowledge:read' },
   { to: '/team', label: 'Team', icon: Users, permission: 'members:read' },
@@ -73,11 +89,23 @@ export function AppShell() {
   const membership =
     memberships.find((m) => m.organization.id === organizationId) ?? memberships[0];
   if (!membership) return <Navigate to="/new-organization" replace />;
+  return <Shell me={me.data} membership={membership} />;
+}
+
+function Shell({ me, membership }: Omit<Workspace, 'socket'>) {
+  const organizationId = membership.organization.id;
+  const canRead = membership.permissions.includes('tickets:read');
+  const socket = useTeamSocket(organizationId, canRead);
+  const waiting = useQuery({
+    ...conversationsQuery(organizationId, 'pageSize=1', socket !== null),
+    enabled: canRead,
+  });
+  const count = waiting.data?.meta.total ?? 0;
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       <header className="flex items-center gap-2 border-b bg-card px-3 py-2 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:flex-col md:items-stretch md:gap-4 md:border-r md:border-b-0 md:py-4">
-        <OrganizationMenu current={membership} memberships={memberships} />
+        <OrganizationMenu current={membership} memberships={me.memberships} />
         <nav aria-label="Main" className="flex gap-1 md:flex-1 md:flex-col">
           {NAVIGATION.filter((n) => membership.permissions.includes(n.permission)).map(
             ({ to, label, icon: Icon }) => (
@@ -93,18 +121,21 @@ export function AppShell() {
               >
                 <Icon aria-hidden className="size-4" />
                 <span className="max-sm:sr-only">{label}</span>
+                {to === '/chats' && count > 0 && (
+                  <Badge className="ml-auto">
+                    {count}
+                    <span className="sr-only"> waiting</span>
+                  </Badge>
+                )}
               </NavLink>
             ),
           )}
         </nav>
-        <UserMenu me={me.data} />
+        <UserMenu me={me} />
       </header>
       <main className="min-w-0 flex-1 px-4 py-8 md:px-10">
         {/* The key resets page state, such as an open search, when the organization changes. */}
-        <Outlet
-          key={membership.organization.id}
-          context={{ me: me.data, membership } satisfies Workspace}
-        />
+        <Outlet key={organizationId} context={{ me, membership, socket } satisfies Workspace} />
       </main>
     </div>
   );

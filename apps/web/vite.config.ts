@@ -7,6 +7,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // Same origin as in production, where nginx proxies /api.
-  server: { proxy: { '/api': process.env.API_URL ?? 'http://localhost:3000' } },
+  server: {
+    proxy: { '/api': { target: process.env.API_URL ?? 'http://localhost:3000', ws: true } },
+  },
   test: { environment: 'jsdom', setupFiles: './src/test-setup.ts' },
 });

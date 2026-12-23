@@ -15,6 +15,18 @@ export function Message({
 }) {
   const { role, text, at, sources, helpful } = message;
   if (role === 'customer') return <CustomerBubble text={text} at={at} />;
+  if (role === 'agent') {
+    return (
+      <li className="grid w-fit max-w-[85%] gap-1">
+        <p className="rounded-2xl rounded-bl-sm bg-muted px-4 py-2 break-words whitespace-pre-wrap">
+          {text}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {message.by} · <time dateTime={at}>{formatDateTime(at)}</time>
+        </p>
+      </li>
+    );
+  }
   return (
     <li className="space-y-2">
       <span className="sr-only">Assistant:</span>

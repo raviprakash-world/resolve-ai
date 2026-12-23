@@ -64,6 +64,8 @@ export class TestApp {
   whileClassifying?: () => Promise<unknown>;
   /** What the AI was asked to classify. */
   readonly classified: Parameters<AiClient['classify']>[0][] = [];
+  /** Runs once, while the AI writes an answer. */
+  whileAnswering?: () => Promise<unknown>;
   /** What the AI was asked, newest last. */
   readonly questions: AnswerRequest[] = [];
   private count = 0;
@@ -107,17 +109,20 @@ export class TestApp {
         sources: request.passages.map((_, i) => i),
       });
     };
-    ai.answer = (request) => {
+    ai.answer = async (request) => {
       this.questions.push(request);
+      const during = this.whileAnswering;
+      this.whileAnswering = undefined;
+      await during?.();
       const [first] = request.passages;
-      return Promise.resolve({
+      return {
         intent: request.question === 'hello' ? 'small_talk' : 'question',
         answered: first !== undefined,
         answer: first ?? 'I am not sure',
         sources: request.passages.map((_, i) => i),
         follow_ups: first ? ['What else?'] : [],
         summary: `They asked: ${request.question}`,
-      });
+      };
     };
   }
 
@@ -129,6 +134,7 @@ export class TestApp {
         .set('x-conversation-token', token)
         .send(body);
     return {
+      token,
       get: (path: string) => call('get', path),
       post: (path: string, body?: object) => call('post', path, body),
       put: (path: string, body: object) => call('put', path, body),

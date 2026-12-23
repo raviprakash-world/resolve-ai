@@ -27,7 +27,7 @@ import {
 import { PrismaService, type Tx } from '../../database/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { Actor } from '../access/access.js';
-import { toChatMessage } from '../chat/chat-message.js';
+import { messagesInOrder, toChatMessage } from '../chat/chat-message.js';
 import { MailService } from '../mail/mail.service.js';
 import { audit } from '../organizations/audit.js';
 import { openTicket } from './open-ticket.js';
@@ -104,7 +104,7 @@ export class TicketsService {
       });
       const conversation = await tx.conversation.findFirst({
         where,
-        include: { messages: { orderBy: { createdAt: 'asc' } } },
+        include: { messages: messagesInOrder },
       });
       const timeline: TimelineItem[] = [
         ...comments.map((c) => ({
@@ -141,6 +141,7 @@ export class TicketsService {
         timeline: timeline.sort((a, b) => (a.at + a.id < b.at + b.id ? -1 : 1)),
         classification: ticket.classification as unknown as TicketClassification | null,
         conversation: conversation && conversation.messages.map(toChatMessage),
+        conversationId: conversation?.id ?? null,
       };
     });
   }

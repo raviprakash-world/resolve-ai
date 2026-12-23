@@ -32,6 +32,7 @@ describe('tenant isolation', () => {
     customerId: string;
     ticketId: string;
     documentId: string;
+    chatId: string;
   };
 
   beforeAll(async () => {
@@ -65,7 +66,9 @@ describe('tenant isolation', () => {
     await theirs.patch('/organization', { chatEnabled: true }).expect(204);
     theirVisitor = await t.newConversation(theirs.organizationId);
     await theirVisitor.post('/messages', { text: 'Secret words' }).expect(201);
-    their = { memberId, teamId, invitationId, customerId, ticketId, documentId };
+    const chats = await theirs.get('/conversations?filter=all').expect(200);
+    const chatId = (chats.body as { data: { id: string }[] }).data[0]!.id;
+    their = { memberId, teamId, invitationId, customerId, ticketId, documentId, chatId };
   });
   afterAll(() => t.app.close());
 
@@ -88,6 +91,7 @@ describe('tenant isolation', () => {
       `/tickets?teamId=${their.teamId}`,
       '/tickets/assignees',
       `/tickets/assignees?teamId=${their.teamId}`,
+      '/conversations?filter=all',
       '/knowledge/documents',
       '/knowledge/search?question=secret words',
     ]) {
@@ -117,6 +121,12 @@ describe('tenant isolation', () => {
     await ours.post(`/tickets/${their.ticketId}/reply`, reply).expect(404);
     await ours.post(`/tickets/${their.ticketId}/suggestion`, {}).expect(404);
     await ours.delete(`/tickets/${their.ticketId}`).expect(404);
+
+    const chat = `/conversations/${their.chatId}`;
+    await ours.get(chat).expect(404);
+    await ours.post(`${chat}/join`).expect(404);
+    await ours.post(`${chat}/leave`).expect(404);
+    await ours.post(`${chat}/messages`, { text: 'Hacked' }).expect(404);
     const document = `/knowledge/documents/${their.documentId}`;
     await ours.upload('put', `${document}/file`, 'x.txt', 'Hacked').expect(404);
     await ours.post(`${document}/reindex`).expect(404);

@@ -67,7 +67,11 @@ describe('customer chat', () => {
       needsPerson: false,
     });
     expect(question.at < answer.at).toBe(true);
-    expect(await history(visitor)).toEqual({ messages: [question, answer], ticketNumber: null });
+    expect(await history(visitor)).toEqual({
+      messages: [question, answer],
+      ticketNumber: null,
+      agentName: null,
+    });
   });
 
   it('never uses a document that is not shared, also not after it is taken back', async () => {
@@ -201,8 +205,7 @@ describe('customer chat', () => {
 
   it('limits each visitor, and what all strangers together can cost', async () => {
     const visitor = await start();
-    for (let i = 0; i < 60; i++) await visitor.post('/messages', { text: ' ' }).expect(400);
-    // Guards run before validation, so those calls counted.
+    for (let i = 0; i < 60; i++) await visitor.post('/messages', { text: 'x' }).expect(201);
     await visitor.post('/messages', { text: 'x' }).expect(429);
 
     await t.clearRateLimits();

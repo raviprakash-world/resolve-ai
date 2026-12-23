@@ -14,6 +14,25 @@ import { ACCESS, type Actor, type AuthedRequest } from './access.js';
 
 const uuid = z.uuid();
 
+/** The user as an active member who has the permission, or null. */
+export const findMember = (
+  prisma: PrismaService,
+  organizationId: string,
+  userId: string,
+  permission: Permission,
+) =>
+  prisma.scoped('organization', organizationId, (tx) =>
+    tx.organizationMember.findFirst({
+      where: {
+        organizationId,
+        userId,
+        isActive: true,
+        role: { permissions: { some: { key: permission } } },
+      },
+      select: { id: true },
+    }),
+  );
+
 @Injectable()
 export class AccessGuard implements CanActivate {
   constructor(
@@ -51,17 +70,7 @@ export class AccessGuard implements CanActivate {
     const header = uuid.safeParse(req.headers['x-organization-id']);
     if (!header.success) throw new ForbiddenException('Choose an organization first');
     const organizationId = header.data;
-    const member = await this.prisma.scoped('organization', organizationId, (tx) =>
-      tx.organizationMember.findFirst({
-        where: {
-          organizationId,
-          userId,
-          isActive: true,
-          role: { permissions: { some: { key: permission } } },
-        },
-        select: { id: true },
-      }),
-    );
+    const member = await findMember(this.prisma, organizationId, userId, permission);
     if (!member) throw new ForbiddenException('You don’t have access to this');
     return { userId, organizationId, memberId: member.id } satisfies Actor;
   }

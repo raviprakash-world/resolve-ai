@@ -3,6 +3,7 @@ import { z } from 'zod';
 export * from './access.js';
 export * from './auth.js';
 export * from './chat.js';
+export * from './conversations.js';
 export * from './customers.js';
 export * from './knowledge.js';
 export * from './organizations.js';

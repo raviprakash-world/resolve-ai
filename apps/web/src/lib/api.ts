@@ -44,14 +44,22 @@ export async function publicApi<T = void>(
   return read<T>(await send(path, { method: 'POST', body, ...options }));
 }
 
+/** For the live connection. An expired one is refused there: ask for a new one then. */
+export const getAccessToken = async () => accessToken ?? (await refresh());
+
+export function renewAccessToken() {
+  accessToken = null;
+  return refresh();
+}
+
 /** Signs the call, and gets a new access token first when there is none or it has expired. */
 export async function api<T = void>(path: string, options: Options = {}): Promise<T> {
-  const token = accessToken ?? (await refresh());
+  const token = await getAccessToken();
   let res = await send(path, options, token);
   if (res.status === 401) {
     // Another call may already have replaced the expired token.
     if (accessToken === token) accessToken = null;
-    res = await send(path, options, accessToken ?? (await refresh()));
+    res = await send(path, options, await getAccessToken());
   }
   return read<T>(res);
 }

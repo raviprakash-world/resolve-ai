@@ -8,6 +8,8 @@ import { InvitationPage } from '@/features/auth/invitation-page';
 import { LoginPage } from '@/features/auth/login-page';
 import { ForgotPasswordPage, RegisterPage } from '@/features/auth/request-link-pages';
 import { SetPasswordPage } from '@/features/auth/set-password-page';
+import { ConversationPage } from '@/features/conversations/conversation-page';
+import { ConversationsPage } from '@/features/conversations/conversations-page';
 import { CustomerPage } from '@/features/customers/customer-page';
 import { CustomersPage } from '@/features/customers/customers-page';
 import { KnowledgePage } from '@/features/knowledge/knowledge-page';
@@ -47,6 +49,8 @@ const router = createBrowserRouter([
       { path: '/', element: <Navigate to="/tickets" replace /> },
       { path: '/tickets', element: <TicketsPage /> },
       { path: '/tickets/:id', element: <TicketPage /> },
+      { path: '/chats', element: <ConversationsPage /> },
+      { path: '/chats/:id', element: <ConversationPage /> },
       { path: '/customers', element: <CustomersPage /> },
       { path: '/customers/:id', element: <CustomerPage /> },
       { path: '/knowledge', element: <KnowledgePage /> },

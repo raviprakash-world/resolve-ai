@@ -3,8 +3,9 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { publicApi, RequestError } from '@/lib/api';
 import { queryClient } from '@/lib/query-client';
+import { useSocket } from '@/lib/socket';
 
-const EMPTY: Chat = { messages: [], ticketNumber: null };
+const EMPTY: Chat = { messages: [], ticketNumber: null, agentName: null };
 
 /** One visitor's conversation. It starts with the first message and ends when the tab closes. */
 export function useChat(organizationId: string) {
@@ -18,6 +19,11 @@ export function useChat(organizationId: string) {
     setToken(null);
   };
 
+  const socket = useSocket(
+    token,
+    () => Promise.resolve({ organizationId, conversationToken: token }),
+    () => void queryClient.invalidateQueries({ queryKey: key(token) }),
+  );
   const history = useQuery({
     queryKey: key(token),
     enabled: token !== null,
@@ -32,6 +38,9 @@ export function useChat(organizationId: string) {
         },
       );
     },
+    // Only a person writes by itself, so without one there is nothing to wait for.
+    refetchInterval: ({ state: { data } }) =>
+      !socket && (data?.agentName || data?.ticketNumber) ? 5_000 : false,
   });
 
   /** Runs a call in the conversation, and starts one if there is none. */
@@ -63,8 +72,19 @@ export function useChat(organizationId: string) {
           { conversationToken, timeout: 45_000 },
         ),
       ),
-    onSuccess: ({ result, token }) =>
-      update(token, ({ messages }) => ({ messages: [...messages, ...result.data] })),
+    onSuccess: async ({ result, token }) => {
+      // An update that began before this message was stored would take it away again.
+      const queryKey = key(token);
+      const isLoading = queryClient.isFetching({ queryKey }) > 0;
+      await queryClient.cancelQueries({ queryKey });
+      update(token, ({ messages }) => ({
+        messages: [
+          ...messages.filter((m) => !result.data.some((stored) => stored.id === m.id)),
+          ...result.data,
+        ].sort((a, b) => a.at.localeCompare(b.at)),
+      }));
+      if (isLoading) void queryClient.invalidateQueries({ queryKey });
+    },
   });
 
   const askPerson = useMutation({
@@ -101,7 +121,9 @@ export function useChat(organizationId: string) {
   return {
     chat: history.data ?? EMPTY,
     isLoading: history.isLoading,
-    loadError: history.error,
+    // After a failed update what is on the screen is still worth more than an error.
+    loadError: history.data ? null : history.error,
+    socket,
     reload: history.refetch,
     ask,
     askPerson,

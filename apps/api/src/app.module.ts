@@ -8,6 +8,7 @@ import { ChatModule } from './modules/chat/chat.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js';
+import { LiveModule } from './modules/live/live.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
 import { TicketsModule } from './modules/tickets/tickets.module.js';
@@ -19,6 +20,7 @@ import { TicketsModule } from './modules/tickets/tickets.module.js';
     DatabaseModule,
     AccessModule,
     MailModule,
+    LiveModule,
     HealthModule,
     AuthModule,
     OrganizationsModule,

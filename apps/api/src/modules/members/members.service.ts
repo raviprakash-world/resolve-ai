@@ -3,12 +3,16 @@ import type { ListMembers, Member, Page, Role, UpdateMember } from '@resolveai/s
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { Actor } from '../access/access.js';
+import { Live } from '../live/live.js';
 import { audit } from '../organizations/audit.js';
 import { releaseTickets } from '../tickets/release-tickets.js';
 
 @Injectable()
 export class MembersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly live: Live,
+  ) {}
 
   list({ organizationId }: Actor, { search, page, pageSize }: ListMembers): Promise<Page<Member>> {
     const contains = { contains: search, mode: 'insensitive' as const };
@@ -39,9 +43,18 @@ export class MembersService {
     });
   }
 
-  update(actor: Actor, id: string, { role, title, isActive }: UpdateMember) {
+  async update(actor: Actor, id: string, { role, title, isActive }: UpdateMember) {
     const { organizationId } = actor;
-    return this.prisma.scoped('organization', organizationId, async (tx) => {
+    const chats = await this.prisma.scoped('organization', organizationId, async (tx) => {
+      // Before the organization is locked, because a chat that opens a ticket locks in that order.
+      const released =
+        isActive === false
+          ? await tx.conversation.updateManyAndReturn({
+              where: { organizationId, agentId: id },
+              data: { agentId: null },
+              select: { id: true },
+            })
+          : [];
       // Locks the organization, so two admins cannot remove each other at the same moment.
       await tx.$queryRaw`SELECT id FROM organizations WHERE id = ${organizationId}::uuid FOR UPDATE`;
       const { count } = await tx.organizationMember.updateMany({
@@ -64,6 +77,9 @@ export class MembersService {
         await releaseTickets(tx, actor, { assigneeId: id });
       }
       await audit(tx, actor, 'member.updated', id, { role, title, isActive });
+      return released;
     });
+    if (isActive === false) this.live.dropMember(id);
+    for (const chat of chats) this.live.changed(organizationId, chat.id);
   }
 }

@@ -218,6 +218,7 @@ export interface Ticket extends Omit<TicketSummary, 'customer'> {
   timeline: TimelineItem[];
   /** Set when the customer opened the ticket in the chat. Goes on if they keep chatting. */
   conversation: ChatMessage[] | null;
+  conversationId: string | null;
   /** Null until the AI is done, and for good if it could not. */
   classification: TicketClassification | null;
 }

@@ -65,7 +65,9 @@ export function TicketPage() {
           <FormError error={resolve.error} />
         </div>
         <p className="break-words whitespace-pre-wrap">{ticket.description}</p>
-        {ticket.conversation && <Conversation messages={ticket.conversation} />}
+        {ticket.conversationId && (
+          <Conversation id={ticket.conversationId} messages={ticket.conversation ?? []} />
+        )}
         <Timeline items={ticket.timeline} />
         {canChange ? (
           <ReplyForm ticket={ticket} />
