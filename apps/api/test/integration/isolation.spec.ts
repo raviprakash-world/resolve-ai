@@ -16,12 +16,15 @@ const TENANT_TABLES = [
   'ticket_assignments',
   'knowledge_documents',
   'document_chunks',
+  'conversations',
+  'chat_messages',
 ];
 
 describe('tenant isolation', () => {
   let t: TestApp;
   let ours: Client;
   let theirs: Client;
+  let theirVisitor: Awaited<ReturnType<TestApp['newConversation']>>;
   let their: {
     memberId: string;
     teamId: string;
@@ -58,6 +61,10 @@ describe('tenant isolation', () => {
       .expect(201);
     const documentId = (upload.body as { data: { id: string } }).data.id;
     await theirs.indexed('Secret.txt');
+    await theirs.patch(`/knowledge/documents/${documentId}`, { isPublic: true }).expect(204);
+    await theirs.patch('/organization', { chatEnabled: true }).expect(204);
+    theirVisitor = await t.newConversation(theirs.organizationId);
+    await theirVisitor.post('/messages', { text: 'Secret words' }).expect(201);
     their = { memberId, teamId, invitationId, customerId, ticketId, documentId };
   });
   afterAll(() => t.app.close());
@@ -112,6 +119,7 @@ describe('tenant isolation', () => {
     const document = `/knowledge/documents/${their.documentId}`;
     await ours.upload('put', `${document}/file`, 'x.txt', 'Hacked').expect(404);
     await ours.post(`${document}/reindex`).expect(404);
+    await ours.patch(document, { isPublic: true }).expect(404);
     await ours.delete(document).expect(404);
     const ticket = { subject: 'x', description: 'x' };
     await ours.post('/tickets', { ...ticket, customerId: their.customerId }).expect(404);
@@ -122,6 +130,14 @@ describe('tenant isolation', () => {
     await ours.post(assign, { assigneeId: their.memberId }).expect(404);
     await ours.post(assign, { teamId: their.teamId }).expect(404);
     await ours.post(assign, { teamId: their.teamId, auto: true }).expect(409);
+  });
+
+  it('answers a visitor only from the organization of the chat', async () => {
+    await ours.patch('/organization', { chatEnabled: true }).expect(204);
+    const visitor = await t.newConversation(ours.organizationId);
+    const { text } = await visitor.post('/messages', { text: 'Secret words' }).expect(201);
+    expect(text).toContain('I am not sure');
+    expect(text).not.toContain('Secret.txt');
   });
 
   // The rest goes around the services, to prove that the database itself is a second barrier.
@@ -177,6 +193,8 @@ describe('tenant isolation', () => {
       `DELETE FROM ticket_activities`,
       `DELETE FROM tickets`,
       `UPDATE document_chunks SET text = 'x'`,
+      `UPDATE chat_messages SET text = 'x'`,
+      `DELETE FROM chat_messages`,
       `INSERT INTO "_PermissionToRole" VALUES ('members:manage', 'support_agent')`,
       `DELETE FROM _prisma_migrations`,
     ]) {

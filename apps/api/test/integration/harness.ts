@@ -7,7 +7,7 @@ import { ENV, loadEnv } from '../../src/config/env.js';
 import { configureApp } from '../../src/configure-app.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { RedisService } from '../../src/database/redis.service.js';
-import { AiClient, AiError } from '../../src/modules/ai/ai.client.js';
+import { AiClient, AiError, type AnswerRequest } from '../../src/modules/ai/ai.client.js';
 import { DocumentIndexer } from '../../src/modules/knowledge/document-indexer.js';
 import { MailService } from '../../src/modules/mail/mail.service.js';
 
@@ -43,6 +43,8 @@ export class TestApp {
   readonly aiErrors: AiError[] = [];
   /** Runs once, while a document is being read. */
   whileReading?: () => Promise<unknown>;
+  /** What the AI was asked, newest last. */
+  readonly questions: AnswerRequest[] = [];
   private count = 0;
 
   constructor(readonly app: NestExpressApplication) {
@@ -65,6 +67,37 @@ export class TestApp {
       if (error) return Promise.reject(error);
       return Promise.resolve({ model: 'words', vectors: texts.map(wordVector) });
     };
+    ai.answer = (request) => {
+      this.questions.push(request);
+      const [first] = request.passages;
+      return Promise.resolve({
+        intent: request.question === 'hello' ? 'small_talk' : 'question',
+        answered: first !== undefined,
+        answer: first ?? 'I am not sure',
+        sources: request.passages.map((_, i) => i),
+        follow_ups: first ? ['What else?'] : [],
+        summary: `They asked: ${request.question}`,
+      });
+    };
+  }
+
+  /** What a website visitor does, who has no account. */
+  visitor(organizationId: string, token = '') {
+    const http = this.http();
+    const call = (method: 'get' | 'post' | 'put', path: string, body?: object) =>
+      http[method](`/api/v1/chat/${organizationId}${path}`)
+        .set('x-conversation-token', token)
+        .send(body);
+    return {
+      get: (path: string) => call('get', path),
+      post: (path: string, body?: object) => call('post', path, body),
+      put: (path: string, body: object) => call('put', path, body),
+    };
+  }
+
+  async newConversation(organizationId: string) {
+    const res = await this.visitor(organizationId).post('/conversations').expect(201);
+    return this.visitor(organizationId, (res.body as { data: { token: string } }).data.token);
   }
 
   http() {

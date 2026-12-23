@@ -19,6 +19,15 @@ TICKET = {
     "categories": ["billing", "other"],
     "priorities": ["low", "high"],
 }
+REPLY = {
+    "language": "English",
+    "intent": "question",
+    "answered": True,
+    "answer": "Yes",
+    "sources": [0],
+    "follow_ups": [],
+    "summary": "",
+}
 QUESTION = {"company": "Acme", "question": "Refund?", "passages": ["30 days", "Free delivery"]}
 
 
@@ -82,9 +91,12 @@ def test_an_answer_needs_a_real_source(
     answered: bool,
     kept: list[int],
 ) -> None:
-    google(lambda _: says({"answered": True, "answer": "Yes", "sources": sources}))
+    more = {"sources": sources, "follow_ups": ["a?", "b" * 151, "c?"], "summary": "s" * 9_000}
+    google(lambda _: says({**REPLY, **more}))
     res = client.post("/internal/v1/answers", json=QUESTION, headers=HEADERS).json()
     assert (res["answered"], res["sources"]) == (answered, kept)
+    assert res["follow_ups"] == (["a?", "c?"] if answered else [])
+    assert len(res["summary"]) == 2_000
 
 
 def test_drops_values_that_are_not_allowed(
@@ -113,7 +125,7 @@ def test_retries_only_what_can_pass(
     def handler(_: httpx2.Request) -> httpx2.Response:
         status = left.pop(0)
         if status == 200:
-            return says({"answered": True, "answer": "Yes", "sources": [0]})
+            return says(REPLY)
         return httpx2.Response(status, json={"error": {"message": f"bad key {SECRET}"}})
 
     google(handler)

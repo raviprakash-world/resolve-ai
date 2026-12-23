@@ -26,6 +26,7 @@ import { useChange } from '@/hooks/use-change';
 import { useWorkspace } from '@/layouts/app-shell';
 import { formatDateTime } from '@/lib/dates';
 import { AssignDialog } from './assign-dialog';
+import { Conversation } from './conversation';
 import { ReplyForm } from './reply-form';
 import { categoryOptions, priorityOptions, StatusLabel } from './ticket-labels';
 import { useTicket } from './tickets-api';
@@ -64,6 +65,7 @@ export function TicketPage() {
           <FormError error={resolve.error} />
         </div>
         <p className="break-words whitespace-pre-wrap">{ticket.description}</p>
+        {ticket.conversation && <Conversation messages={ticket.conversation} />}
         <Timeline items={ticket.timeline} />
         {canChange ? (
           <ReplyForm ticket={ticket} />

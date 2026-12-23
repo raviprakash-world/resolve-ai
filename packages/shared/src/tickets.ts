@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ChatMessage } from './chat.js';
 import type { Customer } from './customers.js';
 import { listSchema } from './organizations.js';
 
@@ -183,4 +184,6 @@ export interface Ticket extends Omit<TicketSummary, 'customer'> {
   customer: Pick<Customer, 'id' | 'name' | 'email' | 'phone' | 'company'> & { isDeleted: boolean };
   /** Oldest first. */
   timeline: TimelineItem[];
+  /** Set when the customer opened the ticket in the chat. Goes on if they keep chatting. */
+  conversation: ChatMessage[] | null;
 }

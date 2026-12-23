@@ -16,6 +16,10 @@ interface Options {
   body?: unknown;
   organizationId?: string;
   signal?: AbortSignal;
+  /** The secret of a visitor's chat. */
+  conversationToken?: string;
+  /** Milliseconds. */
+  timeout?: number;
 }
 
 // Only in memory: anything in localStorage could be read by an injected script.
@@ -31,9 +35,13 @@ export function setSession(session: Session | null) {
   otherTabs?.postMessage('changed');
 }
 
-/** For calls that need no sign-in. */
-export async function publicApi<T = void>(path: string, body?: unknown): Promise<T> {
-  return read<T>(await send(path, { method: 'POST', body }));
+/** For calls that need no sign-in. Sends POST unless `options` say otherwise. */
+export async function publicApi<T = void>(
+  path: string,
+  body?: unknown,
+  options?: Options,
+): Promise<T> {
+  return read<T>(await send(path, { method: 'POST', body, ...options }));
 }
 
 /** Signs the call, and gets a new access token first when there is none or it has expired. */
@@ -66,13 +74,14 @@ function refresh() {
 }
 
 async function send(path: string, options: Options, token?: string) {
-  const { method = 'GET', body, organizationId, signal } = options;
+  const { method = 'GET', body, organizationId, conversationToken, signal } = options;
   const headers = new Headers();
   if (token) headers.set('authorization', `Bearer ${token}`);
   if (organizationId) headers.set('x-organization-id', organizationId);
+  if (conversationToken) headers.set('x-conversation-token', conversationToken);
   const isFile = body instanceof FormData; // the browser sets its content type
   if (body !== undefined && !isFile) headers.set('content-type', 'application/json');
-  const timeout = AbortSignal.timeout(isFile ? 300_000 : 15_000);
+  const timeout = AbortSignal.timeout(options.timeout ?? (isFile ? 300_000 : 15_000));
   try {
     return await fetch(`/api/v1${path}`, {
       method,

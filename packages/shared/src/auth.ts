@@ -34,7 +34,7 @@ export interface Session {
 }
 
 export interface Membership {
-  organization: { id: string; name: string };
+  organization: { id: string; name: string; chatEnabled: boolean };
   role: Role;
   permissions: Permission[];
 }

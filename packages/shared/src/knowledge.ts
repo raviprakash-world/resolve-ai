@@ -25,8 +25,12 @@ export interface KnowledgeDocument {
   error: string | null;
   /** An older version answers questions until the newest one is ready. */
   isSearchable: boolean;
+  /** The customer chat may quote it to anyone. */
+  isPublic: boolean;
   updatedAt: string;
 }
+
+export const updateDocumentSchema = z.object({ isPublic: z.boolean() });
 
 export const searchKnowledgeSchema = z.object({ question: z.string().trim().min(1).max(500) });
 export type SearchKnowledge = z.infer<typeof searchKnowledgeSchema>;

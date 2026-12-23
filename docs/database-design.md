@@ -1,7 +1,7 @@
 # Database design
 
-Built so far: accounts, organizations, members, invitations, teams, the audit log, customers, tickets and
-knowledge documents. The rest is the
+Built so far: accounts, organizations, members, invitations, teams, the audit log, customers, tickets,
+knowledge documents and the customer chat. The rest is the
 plan; tables arrive with the phase that uses them. `apps/api/prisma/schema.prisma` is the truth.
 
 ```mermaid
@@ -18,9 +18,8 @@ erDiagram
   OrganizationMember ||--o{ TeamMember : is
   Organization ||--o{ Customer : serves
   User |o--o{ Customer : "may log in as"
-  Customer ||--o{ Conversation : starts
-  Conversation ||--o{ Message : contains
-  Conversation |o--o{ Ticket : becomes
+  Conversation ||--o{ ChatMessage : contains
+  Conversation |o--o| Ticket : becomes
   Customer ||--o{ Ticket : raises
   Ticket ||--o{ TicketComment : has
   Ticket ||--o{ TicketActivity : logs
@@ -28,7 +27,6 @@ erDiagram
   Ticket ||--o{ SLAEvent : triggers
   Organization ||--o{ SLAPolicy : configures
   Ticket |o--o{ Feedback : receives
-  Conversation |o--o{ Feedback : receives
   Organization ||--o{ KnowledgeDocument : owns
   KnowledgeDocument ||--o{ DocumentChunk : "split into"
   User ||--o{ Notification : receives
@@ -48,6 +46,8 @@ erDiagram
   assignment uses it to take turns.
 - Ticket numbers count from 1 per organization, from `organizations.last_ticket_number`.
 - Comments, activities and assignments are append-only: the API's database role cannot change them.
+- `ChatMessage` is append-only: the API may only change its rating. `Conversation.summary` is the AI's memory.
+- `Conversation.ticketId` is unique, so a chat becomes one ticket at most.
 - A document has one current version. Its file is in `KnowledgeDocument.content`; older files are not kept.
 - `DocumentChunk` holds its own embedding: one model is in use at a time.
 - `Customer.tags` divides customers into segments.
@@ -63,7 +63,7 @@ erDiagram
 | Ticket | `(organization_id, status, updated_at)`, and the same start with `assignee_id` or `team_id` | Inbox lists, workload |
 | Customer | `(organization_id, lower(email))` unique, only live customers | One profile per email address |
 | Ticket | `(organization_id, number)` unique | Readable ticket numbers |
-| Message | `(conversation_id, created_at)` | Loading a chat |
+| ChatMessage | `(organization_id, conversation_id, created_at)` | Loading a chat |
 | SLAEvent | `(ticket_id, type, due_at)` unique | A retried job cannot alert twice |
 | Notification | `(user_id, read_at, created_at)` | Notification center |
 

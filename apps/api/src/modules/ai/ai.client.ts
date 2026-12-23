@@ -9,6 +9,26 @@ export interface Chunk {
   page: number | null;
 }
 
+export interface AnswerRequest {
+  company: string;
+  question: string;
+  summary: string;
+  history: { role: 'customer' | 'assistant'; text: string }[];
+  passages: string[];
+}
+
+export interface AiAnswer {
+  intent: 'question' | 'small_talk' | 'wants_person';
+  /** False when no passage supports the answer. */
+  answered: boolean;
+  answer: string;
+  /** Positions in the passages. */
+  sources: number[];
+  follow_ups: string[];
+  /** The conversation so far, for the next request. */
+  summary: string;
+}
+
 /** Its message is written for people. `isPermanent`: the same call cannot succeed later. */
 export class AiError extends ServiceUnavailableException {
   constructor(
@@ -39,6 +59,10 @@ export class AiClient {
   embed(texts: string[], kind: 'document' | 'query', timeout = 60_000) {
     const body = JSON.stringify({ texts, kind });
     return this.call<{ model: string; vectors: number[][] }>('/embeddings', { body }, timeout);
+  }
+
+  answer(request: AnswerRequest) {
+    return this.call<AiAnswer>('/answers', { body: JSON.stringify(request) }, 25_000);
   }
 
   private async call<T>(path: string, init: RequestInit, timeout: number): Promise<T> {

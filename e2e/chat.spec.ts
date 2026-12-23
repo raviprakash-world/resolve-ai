@@ -1,0 +1,99 @@
+import { expect, test } from '@playwright/test';
+import { emailedLink, newPage, PASSWORD } from './helpers.js';
+
+const POLICY = `# Returns
+
+You can return items within 30 days of delivery.
+
+# Refunds
+
+The refund reaches your card in 5 working days.
+`;
+
+test('share a document, chat as a visitor, ask a person, see the ticket', async ({ browser }) => {
+  const team = await newPage(await browser.newContext());
+  const visitor = await newPage(await browser.newContext());
+  const { page } = team;
+  let link = '';
+
+  await test.step('prepare an account (accounts.spec.ts covers these pages)', async () => {
+    const email = `cleo-${Date.now()}@example.com`;
+    const post = (path: string, data: object, headers = {}) =>
+      page.request.post(`/api/v1${path}`, { data, headers });
+    await post('/auth/register', { email, name: 'Cleo Chat' });
+    const token = (await emailedLink(page, email)).split('#')[1];
+    const res = await post('/auth/set-password', { token, password: PASSWORD });
+    const { data } = (await res.json()) as { data: { accessToken: string } };
+    const headers = { authorization: `Bearer ${data.accessToken}` };
+    expect((await post('/organizations', { name: 'Globex' }, headers)).ok()).toBe(true);
+  });
+
+  await test.step('share a document and turn the chat on', async () => {
+    await page.goto('/knowledge');
+    await page
+      .getByLabel('Upload documents')
+      .first()
+      .setInputFiles({
+        name: 'policy.md',
+        mimeType: 'text/markdown',
+        buffer: Buffer.from(POLICY),
+      });
+    const share = page.getByRole('checkbox', { name: 'Use policy.md in customer chat' });
+    await expect(share).not.toBeChecked();
+    await share.click();
+    await expect(share).toBeChecked();
+    await expect(page.getByText('Ready').or(page.getByText('AI is not set up'))).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Turn chat on' }).click();
+    link = await page.getByRole('link', { name: /\/chat\// }).innerText();
+  });
+
+  await test.step('ask questions without an account', async () => {
+    const { page } = visitor;
+    await page.goto(link);
+    await expect(page.getByRole('heading', { name: 'Globex' })).toBeVisible();
+    await page.getByLabel('Your question').fill('How long can I return something?');
+    await page.keyboard.press('Enter');
+    // Without a Gemini key, as on GitHub, the visitor learns that it does not work, but not why.
+    const source = page.getByText(/^Source: policy\.md/);
+    const off = page.getByText('The assistant can’t answer right now');
+    await expect(source.or(off)).toBeVisible({ timeout: 45_000 });
+    const hasAi = await source.isVisible();
+    if (process.env.E2E_AI) expect(hasAi).toBe(true);
+    if (hasAi) {
+      await expect(page.getByRole('log')).toContainText('30');
+      await page.getByRole('button', { name: 'Helpful', exact: true }).click();
+      await page.getByLabel('Your question').fill('And when do I get the money?');
+      await page.keyboard.press('Enter');
+      await expect(source).toHaveCount(2, { timeout: 45_000 });
+      await expect(page.getByRole('listitem').last()).toContainText('5');
+      await page.reload();
+      await expect(source).toHaveCount(2);
+    }
+  });
+
+  await test.step('ask a person', async () => {
+    const { page } = visitor;
+    await page.getByRole('button', { name: 'Talk to a person' }).last().click();
+    await page.getByLabel('Your name').fill('Noor Haddad');
+    await page.getByLabel('Email').fill('noor@example.com');
+    await page.getByLabel('How can we help?').fill('My parcel arrived broken');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('#1');
+  });
+
+  await test.step('the team sees the ticket with the chat', async () => {
+    await page.getByRole('link', { name: 'Tickets' }).click();
+    await page.getByRole('link', { name: 'My parcel arrived broken' }).click();
+    await expect(page.getByRole('heading', { name: 'Customer chat' })).toBeVisible();
+    await expect(page.getByText('Noor Haddad created the ticket')).toBeVisible();
+    if (process.env.E2E_AI) {
+      await expect(page.getByText('How long can I return something?')).toBeVisible();
+      await expect(page.getByText(/Rated helpful/)).toBeVisible();
+    }
+  });
+
+  expect([...team.problems, ...visitor.problems]).toEqual([]);
+});

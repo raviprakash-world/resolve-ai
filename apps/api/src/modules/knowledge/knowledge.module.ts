@@ -8,5 +8,6 @@ import { KnowledgeService } from './knowledge.service.js';
   imports: [AiModule],
   controllers: [KnowledgeController],
   providers: [KnowledgeService, DocumentIndexer],
+  exports: [KnowledgeService],
 })
 export class KnowledgeModule {}

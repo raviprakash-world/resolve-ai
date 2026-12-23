@@ -1,10 +1,12 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
   HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
@@ -19,6 +21,7 @@ import {
   MAX_DOCUMENT_MB,
   type SearchKnowledge,
   searchKnowledgeSchema,
+  updateDocumentSchema,
 } from '@resolveai/shared';
 import { Access, type Actor, CurrentActor } from '../access/access.js';
 import { RateLimit } from '../access/rate-limit.guard.js';
@@ -82,6 +85,17 @@ export class KnowledgeController {
     await this.knowledge.reindex(actor, id);
   }
 
+  @Patch('documents/:id')
+  @Access('knowledge:manage')
+  @HttpCode(204)
+  async update(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: updateDocumentSchema }) body: { isPublic: boolean },
+  ) {
+    await this.knowledge.share(actor, id, body.isPublic);
+  }
+
   @Delete('documents/:id')
   @Access('knowledge:manage')
   @HttpCode(204)
@@ -95,6 +109,6 @@ export class KnowledgeController {
     @CurrentActor() { organizationId }: Actor,
     @Query({ schema: searchKnowledgeSchema }) { question }: SearchKnowledge,
   ) {
-    return { data: await this.knowledge.search(organizationId, question) };
+    return { data: await this.knowledge.search(organizationId, [question]) };
   }
 }

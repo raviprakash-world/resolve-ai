@@ -3,6 +3,10 @@ import { type Role, roleSchema } from './access.js';
 import { emailSchema, nameSchema, setPasswordSchema } from './auth.js';
 
 export const organizationSchema = z.object({ name: nameSchema });
+export const updateOrganizationSchema = organizationSchema
+  .extend({ chatEnabled: z.boolean() })
+  .partial();
+export type UpdateOrganization = z.infer<typeof updateOrganizationSchema>;
 
 /** The query of every paged list. */
 export const listSchema = z.object({

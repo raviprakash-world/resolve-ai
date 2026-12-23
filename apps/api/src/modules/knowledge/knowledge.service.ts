@@ -15,6 +15,7 @@ import {
 } from '@resolveai/shared';
 import { ENV, type Env } from '../../config/env.js';
 import { isUniqueViolation, PrismaService } from '../../database/prisma.service.js';
+import { Prisma } from '../../generated/prisma/client.js';
 import type { Actor } from '../access/access.js';
 import { AiClient } from '../ai/ai.client.js';
 import { audit } from '../organizations/audit.js';
@@ -67,6 +68,7 @@ export class KnowledgeService {
         status: d.status,
         error: d.error,
         isSearchable: d.chunks.length > 0,
+        isPublic: d.isPublic,
         updatedAt: d.updatedAt.toISOString(),
       }));
       return { data, meta: { page, pageSize, total } };
@@ -120,6 +122,20 @@ export class KnowledgeService {
     await this.indexer.enqueue({ organizationId, documentId: id, version });
   }
 
+  /** Decides whether the customer chat may quote the document. */
+  share(actor: Actor, id: string, isPublic: boolean) {
+    const { organizationId } = actor;
+    return this.prisma.scoped('organization', organizationId, async (tx) => {
+      const [document] = await tx.knowledgeDocument.updateManyAndReturn({
+        where: { id, organizationId },
+        data: { isPublic },
+        select: { name: true },
+      });
+      if (!document) throw new NotFoundException('Document not found');
+      await audit(tx, actor, isPublic ? 'document.shared' : 'document.unshared', id, document);
+    });
+  }
+
   /** Really deletes the file and its text, so nothing can be answered from it any more. */
   remove(actor: Actor, id: string) {
     const { organizationId } = actor;
@@ -132,10 +148,15 @@ export class KnowledgeService {
     });
   }
 
-  /** The passages that fit a question, best first. Empty when nothing is relevant. */
-  async search(organizationId: string, question: string): Promise<Passage[]> {
-    const { model, vectors } = await this.ai.embed([question], 'query', 12_000);
-    const vector = JSON.stringify(vectors[0]);
+  /** The passages that fit any of the questions, best first. Empty when nothing is relevant. */
+  async search(
+    organizationId: string,
+    questions: string[],
+    { publicOnly = false } = {},
+  ): Promise<Passage[]> {
+    const { model, vectors } = await this.ai.embed(questions, 'query', 12_000);
+    const distances = vectors.map((v) => Prisma.sql`c.embedding <=> ${JSON.stringify(v)}::vector`);
+    const distance = Prisma.sql`LEAST(${Prisma.join(distances)})`;
     // shortcut: compares with every chunk of the organization, which never misses one. Add an HNSW
     // index with iterative scans when an organization has more chunks than this can handle.
     const rows = await this.prisma.scoped(
@@ -144,12 +165,13 @@ export class KnowledgeService {
       (tx) =>
         tx.$queryRaw<(Omit<Passage, 'confidence'> & { score: number })[]>`
           SELECT c.id, c.text, c.heading, c.page, d.id AS "documentId", d.name AS "documentName",
-            1 - (c.embedding <=> ${vector}::vector) AS score
+            1 - ${distance} AS score
           FROM document_chunks c
           JOIN knowledge_documents d
             ON d.organization_id = c.organization_id AND d.id = c.document_id
           WHERE c.organization_id = ${organizationId}::uuid AND d.embedding_model = ${model}
-          ORDER BY c.embedding <=> ${vector}::vector
+            ${publicOnly ? Prisma.sql`AND d.is_public` : Prisma.empty}
+          ORDER BY ${distance}
           LIMIT ${MAX_PASSAGES}`,
     );
     return rows

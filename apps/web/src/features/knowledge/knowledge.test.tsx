@@ -31,6 +31,7 @@ const failed: KnowledgeDocument = {
   status: 'failed',
   error: 'This PDF is protected with a password',
   isSearchable: true,
+  isPublic: false,
   updatedAt: new Date().toISOString(),
 };
 beforeEach(() => {
@@ -62,6 +63,15 @@ it('shows people without permission no actions', () => {
   canManage.value = false;
   show(<DocumentList documents={[failed]} />);
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('shares a document with the customer chat', async () => {
+  show(<DocumentList documents={[failed]} />);
+  await userEvent.click(screen.getByRole('checkbox', { name: /policy.pdf/ }));
+  expect(api).toHaveBeenCalledWith(
+    '/knowledge/documents/d1',
+    expect.objectContaining({ method: 'PATCH', body: { isPublic: true } }),
+  );
 });
 
 it('uploads the good files and names the bad ones', async () => {

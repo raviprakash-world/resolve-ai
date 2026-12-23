@@ -76,7 +76,10 @@ model Organization {
   updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz
   /// The number of the newest ticket. Raised in the transaction that creates a ticket.
   lastTicketNumber Int                  @default(0) @map("last_ticket_number")
+  /// Whether anyone with the link can use the customer chat.
+  chatEnabled      Boolean              @default(false) @map("chat_enabled")
   members          OrganizationMember[]
+  conversations    Conversation[]
   customers        Customer[]
   tickets          Ticket[]
   documents        KnowledgeDocument[]
@@ -234,8 +237,9 @@ model Ticket {
   assignee       OrganizationMember? @relation("assignee", fields: [organizationId, assigneeId], references: [organizationId, id], onDelete: Restrict)
   teamId         String?             @map("team_id") @db.Uuid
   team           Team?               @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict)
-  createdById    String              @map("created_by_id") @db.Uuid
-  createdBy      OrganizationMember  @relation("creator", fields: [organizationId, createdById], references: [organizationId, id])
+  /// Null when the customer opened it in the chat.
+  createdById    String?             @map("created_by_id") @db.Uuid
+  createdBy      OrganizationMember? @relation("creator", fields: [organizationId, createdById], references: [organizationId, id])
   createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz
   resolvedAt     DateTime?           @map("resolved_at") @db.Timestamptz
@@ -243,6 +247,7 @@ model Ticket {
   comments       TicketComment[]
   activities     TicketActivity[]
   assignments    TicketAssignment[]
+  conversation   Conversation?
 
   @@unique([organizationId, id])
   @@unique([organizationId, number])
@@ -275,8 +280,9 @@ model TicketActivity {
   organizationId String             @map("organization_id") @db.Uuid
   ticketId       String             @map("ticket_id") @db.Uuid
   ticket         Ticket             @relation(fields: [organizationId, ticketId], references: [organizationId, id])
-  actorId        String             @map("actor_id") @db.Uuid
-  actor          OrganizationMember @relation(fields: [organizationId, actorId], references: [organizationId, id])
+  /// Null for the customer.
+  actorId        String?             @map("actor_id") @db.Uuid
+  actor          OrganizationMember? @relation(fields: [organizationId, actorId], references: [organizationId, id])
   /// TicketActivityType in the shared package.
   type           String
   /// TicketChange[] in the shared package. Has names, not IDs, so history survives a deleted team.
@@ -323,6 +329,8 @@ model KnowledgeDocument {
   version        Int             @default(1)
   status         DocumentStatus  @default(processing)
   error          String?
+  /// Whether the customer chat may use it. Off, because documents can be internal.
+  isPublic       Boolean         @default(false) @map("is_public")
   /// The model of the current chunks. Vectors of different models cannot be compared.
   embeddingModel String?         @map("embedding_model")
   createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz
@@ -348,4 +356,44 @@ model DocumentChunk {
 
   @@unique([organizationId, documentId, position])
   @@map("document_chunks")
+}
+
+/// A chat with a website visitor. Whoever has the token can read and continue it.
+model Conversation {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  tokenHash      String        @map("token_hash")
+  /// What the AI must remember when a message is too old to be sent along.
+  summary        String        @default("")
+  ticketId       String?       @map("ticket_id") @db.Uuid
+  ticket         Ticket?       @relation(fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Restrict)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  messages       ChatMessage[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, tokenHash])
+  @@unique([organizationId, ticketId])
+  @@map("conversations")
+}
+
+model ChatMessage {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  conversationId String       @map("conversation_id") @db.Uuid
+  conversation   Conversation @relation(fields: [organizationId, conversationId], references: [organizationId, id])
+  /// customer or assistant.
+  role           String
+  text           String
+  /// ChatSource[] in the shared package. Has names, so it survives a deleted document.
+  sources        Json         @default("[]")
+  followUps      String[]     @map("follow_ups")
+  needsPerson    Boolean      @default(false) @map("needs_person")
+  /// The visitor's rating.
+  helpful        Boolean?
+  /// Set by the app: a question and its answer are stored in one transaction.
+  createdAt      DateTime     @map("created_at") @db.Timestamptz
+
+  @@index([organizationId, conversationId, createdAt])
+  @@map("chat_messages")
 }

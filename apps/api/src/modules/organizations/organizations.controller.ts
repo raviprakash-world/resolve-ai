@@ -1,6 +1,10 @@
 import { Body, Controller, HttpCode, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { organizationSchema } from '@resolveai/shared';
+import {
+  organizationSchema,
+  type UpdateOrganization,
+  updateOrganizationSchema,
+} from '@resolveai/shared';
 import { Access, type Actor, CurrentActor, UserId } from '../access/access.js';
 import { RateLimit } from '../access/rate-limit.guard.js';
 import { OrganizationsService } from './organizations.service.js';
@@ -26,8 +30,8 @@ export class OrganizationsController {
   @HttpCode(204)
   async update(
     @CurrentActor() actor: Actor,
-    @Body({ schema: organizationSchema }) body: { name: string },
+    @Body({ schema: updateOrganizationSchema }) body: UpdateOrganization,
   ) {
-    await this.organizations.update(actor, body.name);
+    await this.organizations.update(actor, body);
   }
 }

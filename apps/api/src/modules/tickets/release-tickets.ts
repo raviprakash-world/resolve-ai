@@ -5,7 +5,7 @@ import type { Actor } from '../access/access.js';
 
 export async function recordActivity(
   tx: Tx,
-  { organizationId, memberId }: Actor,
+  { organizationId, memberId }: { organizationId: string; memberId: string | null },
   ticketIds: string[],
   type: TicketActivityType,
   changes: TicketChange[],

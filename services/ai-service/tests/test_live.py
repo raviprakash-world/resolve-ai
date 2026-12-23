@@ -56,8 +56,34 @@ def test_follows_the_conversation(client: TestClient) -> None:
     )
 
 
+def test_answers_in_the_language_of_the_newest_question(client: TestClient) -> None:
+    history = [
+        {"role": "customer", "text": "Do you deliver to Germany?"},
+        {"role": "assistant", "text": "Yes, delivery in Germany takes 2 to 3 days."},
+    ]
+    reply = ask(client, "Wie lange dauert die Rückzahlung?", history=history)
+    assert "Karte" in reply["answer"]
+
+
+def test_remembers_through_the_summary(client: TestClient) -> None:
+    first = ask(client, "Hi, I am Noor and I live in Munich. What does delivery cost?")
+    assert first["follow_ups"]
+    assert "Munich" in first["summary"]
+    later = ask(client, "How long will it take to my city?", summary=first["summary"])
+    assert later["answered"]
+    assert "3" in later["answer"]
+
+
+def test_knows_small_talk_and_the_wish_for_a_person(client: TestClient) -> None:
+    assert ask(client, "Thanks, bye!", passages=[])["intent"] == "small_talk"
+    assert ask(client, "I want to speak to a human")["intent"] == "wants_person"
+    promise = ask(client, "Please cancel my order 4711 now.")
+    assert not promise["answered"]
+
+
 def test_admits_what_it_does_not_know(client: TestClient) -> None:
-    assert not ask(client, "Do you sell gift cards?")["answered"]
+    gift = ask(client, "Do you sell gift cards?")
+    assert (gift["intent"], gift["answered"]) == ("question", False)
     assert not ask(client, "What is the capital of France?")["answered"]
 
 

@@ -54,11 +54,20 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 
 - [x] Knowledge base: upload, background indexing with retries, new versions, search with sources and
       confidence, for one organization only
+- [x] Customer chat on a public link: answers with sources, follow-up questions, memory, suggested
+      questions, rating, and "Talk to a person", which opens a ticket with the chat attached
 
 Next:
 
-1. Customer chat with sources, memory and feedback, and turning a chat into a ticket.
-2. AI classification of new tickets, checked against the shared enums.
+1. AI classification of new tickets, checked against the shared enums.
+
+Left out of the customer chat:
+
+- **All conversations in one place.** The team sees a chat only once it is a ticket (Phase 5).
+- **Live answers from a person in the chat** (Phase 5). Today they answer by email.
+- **Confirming the visitor's email address.** The ticket warns about it.
+- **Embedding the chat in another website.** It has its own page for now.
+- **Deleting old conversations.** They are kept until a retention period is decided.
 
 Left out of the knowledge base:
 

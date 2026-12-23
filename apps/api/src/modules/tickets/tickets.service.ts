@@ -26,8 +26,10 @@ import {
 import { PrismaService, type Tx } from '../../database/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { Actor } from '../access/access.js';
+import { toChatMessage } from '../chat/chat-message.js';
 import { MailService } from '../mail/mail.service.js';
 import { audit } from '../organizations/audit.js';
+import { openTicket } from './open-ticket.js';
 import { recordActivity } from './release-tickets.js';
 
 const memberName = { select: { id: true, user: { select: { name: true } } } };
@@ -97,6 +99,10 @@ export class TicketsService {
         where,
         include: { actor: memberName },
       });
+      const conversation = await tx.conversation.findFirst({
+        where,
+        include: { messages: { orderBy: { createdAt: 'asc' } } },
+      });
       const timeline: TimelineItem[] = [
         ...comments.map((c) => ({
           kind: 'comment' as const,
@@ -109,7 +115,7 @@ export class TicketsService {
         ...activities.map((a) => ({
           kind: 'activity' as const,
           id: a.id,
-          by: a.actor.user.name,
+          by: a.actor?.user.name ?? ticket.customer.name,
           at: a.createdAt.toISOString(),
           type: a.type as TicketActivityType,
           changes: a.changes as unknown as TicketChange[],
@@ -130,27 +136,19 @@ export class TicketsService {
         },
         // IDs start with their time of creation, so they settle equal times.
         timeline: timeline.sort((a, b) => (a.at + a.id < b.at + b.id ? -1 : 1)),
+        conversation: conversation && conversation.messages.map(toChatMessage),
       };
     });
   }
 
   create(actor: Actor, input: CreateTicket) {
-    const { organizationId, memberId } = actor;
+    const { organizationId } = actor;
     return this.prisma.scoped('organization', organizationId, async (tx) => {
       const customer = await tx.customer.findFirst({
         where: { id: input.customerId, organizationId, deletedAt: null },
       });
       if (!customer) throw new NotFoundException('Customer not found');
-      // Raising the counter also locks it, so two tickets cannot get the same number.
-      const { lastTicketNumber: number } = await tx.organization.update({
-        where: { id: organizationId },
-        data: { lastTicketNumber: { increment: 1 } },
-      });
-      const { id } = await tx.ticket.create({
-        data: { ...input, organizationId, number, createdById: memberId },
-      });
-      await recordActivity(tx, actor, [id], 'created', []);
-      return { id, number };
+      return openTicket(tx, actor, input);
     });
   }
 

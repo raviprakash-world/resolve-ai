@@ -38,6 +38,7 @@ export function DocumentList({ documents }: { documents: KnowledgeDocument[] }) 
                 <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
                 {label}
               </span>
+              <ChatAccess document={document} />
               {document.error && <p className="text-destructive">{document.error}</p>}
               {document.status !== 'ready' && document.isSearchable && (
                 <p className="text-muted-foreground">The last working version is still used.</p>
@@ -48,6 +49,37 @@ export function DocumentList({ documents }: { documents: KnowledgeDocument[] }) 
         );
       })}
     </ul>
+  );
+}
+
+/** Off for new documents, because everyone with the chat link can get their text. */
+function ChatAccess({ document }: { document: KnowledgeDocument }) {
+  const { can } = useWorkspace();
+  const share = useChange();
+  if (!can('knowledge:manage')) {
+    return document.isPublic && <p className="text-muted-foreground">Used in customer chat</p>;
+  }
+  return (
+    <>
+      <label className="flex w-fit items-center gap-2 text-muted-foreground">
+        <input
+          type="checkbox"
+          className="accent-primary"
+          aria-label={`Use ${document.name} in customer chat`}
+          checked={share.isPending ? !document.isPublic : document.isPublic}
+          disabled={share.isPending}
+          onChange={(e) =>
+            share.mutate({
+              method: 'PATCH',
+              path: `/knowledge/documents/${document.id}`,
+              body: { isPublic: e.target.checked },
+            })
+          }
+        />
+        Use in customer chat
+      </label>
+      <FormError error={share.error} />
+    </>
   );
 }
 

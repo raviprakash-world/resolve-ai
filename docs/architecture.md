@@ -85,6 +85,18 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
     and 5 of 16 wrong ones; from 0.70 (strong match) none was wrong. The answer model must still
     decide whether a passage answers the question. Measure again for another embedding model.
 
+24. **The customer chat is public, so everything in it is off or closed by default.** An admin turns it
+    on, and each document must be shared with it. A visitor has a random token for one conversation;
+    only its hash is stored. Limits count per IP address, and 1,000 questions a day per organization
+    cap the cost. Visitors never learn why the AI failed, or whether an email address is known.
+25. **The AI remembers through a summary.** Each answer also returns a new summary of the conversation.
+    The next question sends it with the last six messages, so the cost does not grow with the chat.
+    A follow-up is searched twice: alone, and together with the question before it.
+26. **A question is stored together with its answer.** If the AI fails, nothing is stored, and the
+    visitor can send it again. Asking a person works without the AI.
+27. **Tickets from the chat have no creator** (`created_by_id` is null), which stands for the customer.
+    The ticket shows the live conversation, not a copy.
+
 ## Adding a tenant table
 
 1. Add `organization_id`, and foreign keys that include it.

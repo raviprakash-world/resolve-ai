@@ -34,6 +34,11 @@ const router = createBrowserRouter([
   { path: '/set-password', element: <SetPasswordPage /> },
   { path: '/invitation', element: <InvitationPage /> },
   { path: '/new-organization', element: <CreateOrganizationPage /> },
+  {
+    path: '/chat/:organizationId',
+    // Loaded apart: visitors do not need the app, and the team does not need the chat.
+    lazy: async () => ({ Component: (await import('@/features/chat/chat-page')).ChatPage }),
+  },
   { path: '/status', element: <SystemStatusPage /> },
   {
     element: <AppShell />,

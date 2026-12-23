@@ -111,7 +111,11 @@ export class AuthService {
       name: user.name,
       email: user.email,
       memberships: memberships.map((m) => ({
-        organization: { id: m.organization.id, name: m.organization.name },
+        organization: {
+          id: m.organization.id,
+          name: m.organization.name,
+          chatEnabled: m.organization.chatEnabled,
+        },
         role: m.roleKey as Role,
         permissions: m.role.permissions.map((p) => p.key as Permission),
       })),

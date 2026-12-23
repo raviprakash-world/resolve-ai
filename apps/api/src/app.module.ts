@@ -4,6 +4,7 @@ import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { AccessModule } from './modules/access/access.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { ChatModule } from './modules/chat/chat.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js';
@@ -24,6 +25,7 @@ import { TicketsModule } from './modules/tickets/tickets.module.js';
     CustomersModule,
     TicketsModule,
     KnowledgeModule,
+    ChatModule,
   ],
 })
 export class AppModule {}
