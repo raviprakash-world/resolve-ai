@@ -10,6 +10,12 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(hide_input_in_errors=True)
 
     internal_api_key: SecretStr = Field(min_length=32)
+    # Empty turns the AI features off; the rest of the product keeps working.
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_chat_model: str = "gemini-3.5-flash-lite"
+    # Changing it makes stored embeddings useless: every document must be indexed again.
+    gemini_embedding_model: str = "gemini-embedding-2"
+
     # Characters. Overlap repeats the end of a chunk, so an answer on the border is not cut in two.
     chunk_size: int = Field(default=1200, ge=200, le=8000)
     chunk_overlap: int = Field(default=200, ge=0)

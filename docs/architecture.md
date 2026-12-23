@@ -72,6 +72,12 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
 18. **Uploaded files are parsed in a separate process** with a memory limit (1 GB), a time limit (60
     seconds) and no secrets. A crafted file can stop only its own process.
 
+19. **Gemini is behind one file,** `services/ai-service/app/assistant/gemini.py`. It uses the REST API
+    directly: two calls do not justify the SDK. Overload and timeouts are tried three times; without a
+    key, AI requests get a clear 503 and the rest of the product works.
+20. **The model's reply is checked, not trusted.** An answer without a real source counts as not
+    answered, and a category, priority or team that was not offered is dropped.
+
 ## Adding a tenant table
 
 1. Add `organization_id`, and foreign keys that include it.

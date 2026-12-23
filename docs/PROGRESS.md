@@ -48,15 +48,19 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 ## Phase 4: in progress
 
 - [x] AI service: reads PDF, DOCX, Markdown and text files, and cuts them into chunks
-      (`POST /internal/v1/documents/chunks`). Nothing calls it yet.
+      (`POST /internal/v1/documents/chunks`).
+- [x] AI service: embeddings, answers with sources and ticket classification with Gemini, checked
+      against the real API (`tests/test_live.py`).
+
+Nothing in the app calls these yet.
 
 Next:
 
-1. Gemini client in the AI service. Needs a key: it decides the embedding model and thresholds.
-2. Knowledge base: upload, storage, embeddings, retrieval with thresholds.
-3. BullMQ worker for document jobs.
-4. Customer chat with sources, and turning a chat into a ticket.
-5. AI classification of tickets, checked against the shared enums.
+1. Knowledge base: upload, storage, embeddings, retrieval. Start with a similarity threshold of 0.64:
+   in a first test of 8 questions, real matches scored 0.66 to 0.79 and others 0.62 at most.
+2. BullMQ worker for document jobs.
+3. Customer chat with sources, and turning a chat into a ticket.
+4. AI classification of new tickets, checked against the shared enums.
 
 ## Known issues
 
