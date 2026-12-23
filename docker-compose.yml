@@ -51,6 +51,8 @@ services:
     restart: unless-stopped
     environment:
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?run scripts/init-env.sh}
+      CHUNK_SIZE: ${CHUNK_SIZE:-1200}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-200}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     networks: [ai]
 

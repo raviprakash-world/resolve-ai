@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends
 
+from app.api import documents
 from app.core.security import require_internal_key
 
 # Every AI endpoint is mounted under this router, so none can miss the key check.
@@ -11,3 +12,6 @@ router = APIRouter(
 @router.get("/ping")
 async def ping() -> dict[str, str]:
     return {"status": "ok"}
+
+
+router.include_router(documents.router)

@@ -7,7 +7,7 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 | 1 Foundation | **Done**, 2026-12-22 |
 | 2 Auth, organizations, RBAC, teams | **Done** except Super Admin, 2026-12-22 |
 | 3 Customers and tickets | **Done**, 2026-12-22 |
-| 4 AI and RAG | Next |
+| 4 AI and RAG | In progress |
 | 5 Agent workspace and real time | |
 | 6 SLA and analytics | |
 | 7 Production readiness | CI done early, 2026-12-22 |
@@ -45,10 +45,15 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 - **SLA deadline and escalation** (Phase 6), **agent availability** and **assignment notices** (Phase 5).
 - **Custom categories.** The list is fixed in `packages/shared/src/tickets.ts`.
 
-## Phase 4: next steps
+## Phase 4: in progress
 
-1. Get a Gemini API key, and build the client behind an interface with a labelled fallback.
-2. Knowledge base: upload, parsing, chunks, embeddings, retrieval with thresholds.
+- [x] AI service: reads PDF, DOCX, Markdown and text files, and cuts them into chunks
+      (`POST /internal/v1/documents/chunks`). Nothing calls it yet.
+
+Next:
+
+1. Gemini client in the AI service. Needs a key: it decides the embedding model and thresholds.
+2. Knowledge base: upload, storage, embeddings, retrieval with thresholds.
 3. BullMQ worker for document jobs.
 4. Customer chat with sources, and turning a chat into a ticket.
 5. AI classification of tickets, checked against the shared enums.

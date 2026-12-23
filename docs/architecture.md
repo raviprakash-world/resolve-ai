@@ -69,6 +69,9 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
     ticket does not show; that is rarer and less harmful than a stored reply that never left.
 17. **Ticket history stores names, not IDs,** so it still reads correctly after a team is deleted.
 
+18. **Uploaded files are parsed in a separate process** with a memory limit (1 GB), a time limit (60
+    seconds) and no secrets. A crafted file can stop only its own process.
+
 ## Adding a tenant table
 
 1. Add `organization_id`, and foreign keys that include it.
