@@ -1,6 +1,13 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import type { KnowledgeDocument, Me, Page, Member, Role } from '@resolveai/shared';
+import type {
+  KnowledgeDocument,
+  Me,
+  Page,
+  Member,
+  Role,
+  TicketClassification,
+} from '@resolveai/shared';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { ENV, loadEnv } from '../../src/config/env.js';
@@ -10,6 +17,7 @@ import { RedisService } from '../../src/database/redis.service.js';
 import { AiClient, AiError, type AnswerRequest } from '../../src/modules/ai/ai.client.js';
 import { DocumentIndexer } from '../../src/modules/knowledge/document-indexer.js';
 import { MailService } from '../../src/modules/mail/mail.service.js';
+import { TicketClassifier } from '../../src/modules/tickets/ticket-classifier.js';
 
 export const PASSWORD = 'correct horse battery';
 
@@ -43,6 +51,12 @@ export class TestApp {
   readonly aiErrors: AiError[] = [];
   /** Runs once, while a document is being read. */
   whileReading?: () => Promise<unknown>;
+  /** What the AI finds in the next tickets, or how it fails. Without any, it is not set up. */
+  readonly findings: (TicketClassification | AiError)[] = [];
+  /** Runs once, while the AI looks at a ticket. */
+  whileClassifying?: () => Promise<unknown>;
+  /** What the AI was asked to classify. */
+  readonly classified: Parameters<AiClient['classify']>[0][] = [];
   /** What the AI was asked, newest last. */
   readonly questions: AnswerRequest[] = [];
   private count = 0;
@@ -54,6 +68,7 @@ export class TestApp {
       return Promise.resolve(this.mailServerIsUp);
     };
     app.get(DocumentIndexer).retryDelay = 10;
+    app.get(TicketClassifier).retryDelay = 10;
     const ai = app.get(AiClient);
     ai.chunks = async (content) => {
       const during = this.whileReading;
@@ -66,6 +81,15 @@ export class TestApp {
       const error = this.aiErrors.shift();
       if (error) return Promise.reject(error);
       return Promise.resolve({ model: 'words', vectors: texts.map(wordVector) });
+    };
+    ai.classify = async (request) => {
+      this.classified.push(request);
+      const finding = this.findings.shift() ?? new AiError('Not set up', true);
+      const during = this.whileClassifying;
+      this.whileClassifying = undefined;
+      await during?.();
+      if (finding instanceof AiError) throw finding;
+      return finding;
     };
     ai.answer = (request) => {
       this.questions.push(request);

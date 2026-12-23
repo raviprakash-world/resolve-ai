@@ -1,11 +1,11 @@
-import type { Ticket } from '@resolveai/shared';
+import type { Ticket, TimelineItem } from '@resolveai/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { queryClient } from '@/lib/query-client';
 import { ReplyForm } from './reply-form';
-import { describeChange } from './timeline';
+import { describeChange, isSetByAi, Timeline } from './timeline';
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api', async (original) => ({ ...(await original<object>()), api }));
@@ -57,3 +57,27 @@ it.each([
   [{ field: 'assignee', from: 'Ann', to: null }, 'took it away from Ann'],
   [{ field: 'assignee', from: 'Ann', to: 'Ben' }, 'assigned it to Ben'],
 ] as const)('describes %o', (change, text) => expect(describeChange(change)).toBe(text));
+
+it('marks what the AI chose, until a person changes it', () => {
+  const at = new Date().toISOString();
+  const ai: TimelineItem = {
+    kind: 'activity',
+    id: '1',
+    by: 'AI',
+    at,
+    type: 'classified',
+    changes: [{ field: 'priority', from: null, to: 'high' }],
+  };
+  const person: TimelineItem = {
+    ...ai,
+    id: '2',
+    by: 'Ann',
+    type: 'updated',
+    changes: [{ field: 'priority', from: 'high', to: 'low' }],
+  };
+  expect(isSetByAi([ai], 'priority')).toBe(true);
+  expect(isSetByAi([ai], 'category')).toBe(false);
+  expect(isSetByAi([ai, person], 'priority')).toBe(false);
+  render(<Timeline items={[ai]} />);
+  expect(screen.getByText(/AI set priority to High/)).toBeVisible();
+});

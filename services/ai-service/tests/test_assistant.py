@@ -102,10 +102,16 @@ def test_an_answer_needs_a_real_source(
 def test_drops_values_that_are_not_allowed(
     client: TestClient, google: Callable[[Handler], None]
 ) -> None:
-    reply = {"category": "billing", "subcategory": None, "priority": "urgent!!", "team": "Hackers"}
-    google(lambda _: says({**reply, "intent": "Refund", "sentiment": "negative"}))
+    reply = {
+        "category": "billing",
+        "subcategory": "s" * 99,
+        "priority": "urgent!!",
+        "team": "Hackers",
+    }
+    google(lambda _: says({**reply, "intent": "i" * 999, "sentiment": "negative"}))
     res = client.post("/internal/v1/classifications", json=TICKET, headers=HEADERS).json()
     assert (res["category"], res["priority"], res["team"]) == ("billing", None, None)
+    assert (len(res["subcategory"]), len(res["intent"])) == (60, 300)
 
 
 @pytest.mark.parametrize(

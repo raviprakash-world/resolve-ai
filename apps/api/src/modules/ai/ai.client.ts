@@ -1,5 +1,5 @@
 import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { apiErrorSchema, type DocumentType } from '@resolveai/shared';
+import { apiErrorSchema, type DocumentType, type TicketClassification } from '@resolveai/shared';
 import { currentRequestId } from '../../common/request-id.js';
 import { ENV, type Env } from '../../config/env.js';
 
@@ -63,6 +63,18 @@ export class AiClient {
 
   answer(request: AnswerRequest) {
     return this.call<AiAnswer>('/answers', { body: JSON.stringify(request) }, 25_000);
+  }
+
+  /** The AI service lets only the given values through. */
+  classify(ticket: {
+    subject: string;
+    description: string;
+    categories: string[];
+    priorities: string[];
+    teams: string[];
+  }) {
+    const body = JSON.stringify(ticket);
+    return this.call<TicketClassification>('/classifications', { body }, 60_000);
   }
 
   private async call<T>(path: string, init: RequestInit, timeout: number): Promise<T> {

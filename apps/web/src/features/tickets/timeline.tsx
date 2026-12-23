@@ -40,6 +40,7 @@ const Time = ({ at }: { at: string }) => <time dateTime={at}>{formatDateTime(at)
 
 function describe({ type, changes }: Extract<TimelineItem, { kind: 'activity' }>) {
   if (type === 'created') return 'created the ticket';
+  if (type === 'classified') return `set ${changes.map(describeResult).join(', ')}`;
   const text = changes.map(describeChange).join(', ');
   return type === 'auto_assigned' ? `used automatic assignment: ${text}` : text;
 }
@@ -54,6 +55,17 @@ export function describeChange({ field, from, to }: TicketChange) {
   if (field === 'description') return 'changed the description';
   if (field === 'assignee') return to ? `assigned it to ${to}` : `took it away from ${from}`;
   if (field === 'team') return to ? `moved it to team ${to}` : `removed it from team ${from}`;
-  const label = (value?: string | null) => (value ? (LABELS[field]?.[value] ?? value) : 'not set');
-  return `changed ${field} from ${label(from)} to ${label(to)}`;
+  return `changed ${field} from ${label(field, from)} to ${label(field, to)}`;
 }
+
+const label = (field: TicketChange['field'], value?: string | null) =>
+  value ? (LABELS[field]?.[value] ?? value) : 'not set';
+
+const describeResult = ({ field, to }: TicketChange) => `${field} to ${label(field, to)}`;
+
+/** Whether the current value comes from the AI and not from a person. */
+export const isSetByAi = (timeline: TimelineItem[], field: TicketChange['field']) =>
+  timeline
+    .filter((item) => item.kind === 'activity')
+    .findLast(({ changes }) => changes.some((change) => change.field === field))?.type ===
+  'classified';

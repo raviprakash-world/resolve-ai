@@ -19,6 +19,7 @@ import {
   type TicketActivityType,
   type TicketCategory,
   type TicketChange,
+  type TicketClassification,
   type TicketSummary,
   type TimelineItem,
   type UpdateTicket,
@@ -31,6 +32,7 @@ import { MailService } from '../mail/mail.service.js';
 import { audit } from '../organizations/audit.js';
 import { openTicket } from './open-ticket.js';
 import { recordActivity } from './release-tickets.js';
+import { TicketClassifier } from './ticket-classifier.js';
 
 const memberName = { select: { id: true, user: { select: { name: true } } } };
 const summary = {
@@ -52,6 +54,7 @@ export class TicketsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    private readonly classifier: TicketClassifier,
   ) {}
 
   list({ organizationId, memberId }: Actor, query: ListTickets): Promise<Page<TicketSummary>> {
@@ -115,7 +118,7 @@ export class TicketsService {
         ...activities.map((a) => ({
           kind: 'activity' as const,
           id: a.id,
-          by: a.actor?.user.name ?? ticket.customer.name,
+          by: a.type === 'classified' ? 'AI' : (a.actor?.user.name ?? ticket.customer.name),
           at: a.createdAt.toISOString(),
           type: a.type as TicketActivityType,
           changes: a.changes as unknown as TicketChange[],
@@ -136,20 +139,24 @@ export class TicketsService {
         },
         // IDs start with their time of creation, so they settle equal times.
         timeline: timeline.sort((a, b) => (a.at + a.id < b.at + b.id ? -1 : 1)),
+        classification: ticket.classification as unknown as TicketClassification | null,
         conversation: conversation && conversation.messages.map(toChatMessage),
       };
     });
   }
 
-  create(actor: Actor, input: CreateTicket) {
+  async create(actor: Actor, input: CreateTicket) {
     const { organizationId } = actor;
-    return this.prisma.scoped('organization', organizationId, async (tx) => {
+    const ticket = await this.prisma.scoped('organization', organizationId, async (tx) => {
       const customer = await tx.customer.findFirst({
         where: { id: input.customerId, organizationId, deletedAt: null },
       });
       if (!customer) throw new NotFoundException('Customer not found');
       return openTicket(tx, actor, input);
     });
+    const hasPriority = input.priority !== undefined;
+    await this.classifier.enqueue({ organizationId, ticketId: ticket.id, hasPriority });
+    return ticket;
   }
 
   update(actor: Actor, id: string, input: UpdateTicket) {

@@ -20,6 +20,11 @@ export function useTicket(id: string) {
     queryKey: ['ticket', organizationId, id],
     queryFn: async ({ signal }) =>
       (await api<{ data: Ticket }>(`/tickets/${id}`, { organizationId, signal })).data,
+    // The AI fills in a new ticket after a few seconds, or gives up after about two minutes.
+    refetchInterval: ({ state: { data } }) =>
+      data?.classification === null && Date.now() - Date.parse(data.createdAt) < 120_000
+        ? 3_000
+        : false,
   });
 }
 

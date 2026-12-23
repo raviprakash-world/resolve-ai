@@ -1,12 +1,7 @@
-import {
-  type BeforeApplicationShutdown,
-  Inject,
-  Injectable,
-  Logger,
-  type OnApplicationBootstrap,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { DocumentType } from '@resolveai/shared';
-import { type Job, Queue, UnrecoverableError, Worker } from 'bullmq';
+import { UnrecoverableError } from 'bullmq';
+import { JobQueue } from '../../common/job-queue.js';
 import { ENV, type Env } from '../../config/env.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { RedisService } from '../../database/redis.service.js';
@@ -18,7 +13,6 @@ interface IndexJob {
   version: number;
 }
 
-const QUEUE = 'documents';
 const BATCH = 100;
 
 /**
@@ -26,65 +20,17 @@ const BATCH = 100;
  * without harm: it replaces all chunks in one transaction, and only for the version it was made for.
  */
 @Injectable()
-export class DocumentIndexer implements OnApplicationBootstrap, BeforeApplicationShutdown {
-  private readonly logger = new Logger(DocumentIndexer.name);
-  private readonly queue: Queue<IndexJob>;
-  private worker?: Worker<IndexJob>;
-  /** Milliseconds before the second try; it doubles each time. */
-  retryDelay = 5_000;
-
+export class DocumentIndexer extends JobQueue<IndexJob> {
   constructor(
-    @Inject(ENV) private readonly env: Env,
+    @Inject(ENV) env: Env,
     private readonly prisma: PrismaService,
-    private readonly redis: RedisService,
+    redis: RedisService,
     private readonly ai: AiClient,
   ) {
-    // Without Redis an upload must fail at once, not wait.
-    this.queue = new Queue(QUEUE, {
-      connection: { url: env.REDIS_URL, maxRetriesPerRequest: 1, enableOfflineQueue: false },
-    });
-    this.queue.on('error', (err) => this.logger.error(`Queue: ${err.message}`));
+    super('documents', env.REDIS_URL, redis);
   }
 
-  onApplicationBootstrap() {
-    this.worker = new Worker<IndexJob>(QUEUE, (job) => this.index(job.data), {
-      connection: { url: this.env.REDIS_URL },
-      concurrency: 2,
-    });
-    this.worker.on('error', (err) => this.logger.error(`Worker: ${err.message}`));
-    this.worker.on('failed', (job, err) => {
-      if (job) {
-        this.afterFailure(job, err).catch((e: Error) =>
-          this.logger.error(`Could not record a failed job: ${e.message}`),
-        );
-      }
-    });
-  }
-
-  /** Waits for running jobs. One that is cut off runs again after the restart. */
-  async beforeApplicationShutdown() {
-    // Without Redis there is nothing to wait for, and a normal close would never end.
-    const isOffline = this.redis.client.status !== 'ready';
-    await this.worker?.close(isOffline);
-    await this.queue.close();
-  }
-
-  /** Call it after the commit, or the job can start before the document exists. */
-  async enqueue(job: IndexJob) {
-    try {
-      await this.queue.add('index', job, {
-        attempts: 5,
-        backoff: { type: 'exponential', delay: this.retryDelay },
-        removeOnComplete: true,
-        removeOnFail: { count: 1_000 },
-      });
-    } catch (err) {
-      this.logger.error(`Could not queue a document: ${(err as Error).message}`);
-      await this.markFailed(job, 'Indexing could not start. Try again later');
-    }
-  }
-
-  private async index({ organizationId, documentId, version }: IndexJob) {
+  protected async run({ organizationId, documentId, version }: IndexJob) {
     const where = { id: documentId, organizationId, version };
     const document = await this.prisma.scoped('organization', organizationId, (tx) =>
       tx.knowledgeDocument.findFirst({ where, select: { content: true, type: true } }),
@@ -126,30 +72,20 @@ export class DocumentIndexer implements OnApplicationBootstrap, BeforeApplicatio
   }
 
   private async read(content: Uint8Array<ArrayBuffer>, type: DocumentType) {
-    try {
-      const chunks = await this.ai.chunks(content, type);
-      const vectors: number[][] = [];
-      let model = '';
-      for (let i = 0; i < chunks.length; i += BATCH) {
-        const batch = await this.ai.embed(chunks.slice(i, i + BATCH).map(searchText), 'document');
-        vectors.push(...batch.vectors);
-        model = batch.model;
-      }
-      return { chunks, vectors, model };
-    } catch (err) {
-      if (err instanceof AiError && err.isPermanent) throw new UnrecoverableError(err.message);
-      throw err;
+    const chunks = await this.ai.chunks(content, type);
+    const vectors: number[][] = [];
+    let model = '';
+    for (let i = 0; i < chunks.length; i += BATCH) {
+      const batch = await this.ai.embed(chunks.slice(i, i + BATCH).map(searchText), 'document');
+      vectors.push(...batch.vectors);
+      model = batch.model;
     }
+    return { chunks, vectors, model };
   }
 
-  private async afterFailure(job: Job<IndexJob>, err: Error) {
-    this.logger.warn(`Indexing ${job.data.documentId} failed: ${err.message}`);
-    if (!(await job.isFailed())) return; // it will be tried again
+  protected override onFailed({ organizationId, documentId, version }: IndexJob, err: Error) {
     const forPeople = err instanceof AiError || err instanceof UnrecoverableError;
-    await this.markFailed(job.data, forPeople ? err.message : 'Indexing failed. Try again later');
-  }
-
-  private markFailed({ organizationId, documentId, version }: IndexJob, error: string) {
+    const error = forPeople ? err.message : 'Indexing failed. Try again later';
     return this.prisma.scoped('organization', organizationId, (tx) =>
       tx.knowledgeDocument.updateMany({
         // Not if another job for the same version has finished in the meantime.

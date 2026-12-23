@@ -1,5 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createTicketSchema, type Customer, type TicketCategory } from '@resolveai/shared';
+import {
+  createTicketSchema,
+  type Customer,
+  type TicketCategory,
+  type TicketPriority,
+} from '@resolveai/shared';
 import { type ReactNode, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { FormError, SelectField, SubmitButton, TextAreaField, TextField } from '@/components/form';
@@ -115,7 +120,7 @@ function TicketForm({
       customerId,
       subject: '',
       description: '',
-      priority: 'medium' as const,
+      priority: undefined,
       category: null,
       subcategory: '',
     },
@@ -143,14 +148,18 @@ function TicketForm({
         {...register('description')}
       />
       <div className="flex flex-wrap gap-5">
-        <SelectField label="Priority" {...register('priority')}>
+        <SelectField
+          label="Priority"
+          {...register('priority', { setValueAs: (v: TicketPriority | '') => v || undefined })}
+        >
+          <NativeSelectOption value="">Automatic</NativeSelectOption>
           {priorityOptions}
         </SelectField>
         <SelectField
           label="Category"
           {...register('category', { setValueAs: (v: TicketCategory | '') => v || null })}
         >
-          <NativeSelectOption value="">Not set</NativeSelectOption>
+          <NativeSelectOption value="">Automatic</NativeSelectOption>
           {categoryOptions}
         </SelectField>
       </div>

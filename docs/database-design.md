@@ -47,6 +47,7 @@ erDiagram
 - Ticket numbers count from 1 per organization, from `organizations.last_ticket_number`.
 - Comments, activities and assignments are append-only: the API's database role cannot change them.
 - `ChatMessage` is append-only: the API may only change its rating. `Conversation.summary` is the AI's memory.
+- `Ticket.classification` keeps what the AI found, also where a person decided otherwise.
 - `Conversation.ticketId` is unique, so a chat becomes one ticket at most.
 - A document has one current version. Its file is in `KnowledgeDocument.content`; older files are not kept.
 - `DocumentChunk` holds its own embedding: one model is in use at a time.

@@ -97,6 +97,13 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
 27. **Tickets from the chat have no creator** (`created_by_id` is null), which stands for the customer.
     The ticket shows the live conversation, not a copy.
 
+28. **The AI fills in category, subcategory and priority of a new ticket, but only what nobody chose.**
+    A background job does it, so creating a ticket never waits for the AI. The job locks the ticket
+    and checks its history first, so a person's change always wins. It works once per ticket. The
+    team is only suggested: assigning a ticket stays with people.
+29. **Background queues share `JobQueue`** (`apps/api/src/common/job-queue.ts`): retries, clean shutdown and
+    failure handling. Extend it for a new kind of job.
+
 ## Adding a tenant table
 
 1. Add `organization_id`, and foreign keys that include it.

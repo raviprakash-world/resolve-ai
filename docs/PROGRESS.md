@@ -45,7 +45,7 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 - **SLA deadline and escalation** (Phase 6), **agent availability** and **assignment notices** (Phase 5).
 - **Custom categories.** The list is fixed in `packages/shared/src/tickets.ts`.
 
-## Phase 4: in progress
+## Phase 4: verified
 
 - [x] AI service: reads PDF, DOCX, Markdown and text files, and cuts them into chunks
       (`POST /internal/v1/documents/chunks`).
@@ -56,10 +56,16 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
       confidence, for one organization only
 - [x] Customer chat on a public link: answers with sources, follow-up questions, memory, suggested
       questions, rating, and "Talk to a person", which opens a ticket with the chat attached
+- [x] New tickets, also from the chat, get category, subcategory and priority from the AI, marked as
+      such. It also notes what the customer wants, their mood and a suggested team.
 
-Next:
+Next: Phase 5, the agent workspace: suggested replies, live chat, notifications, conversations.
 
-1. AI classification of new tickets, checked against the shared enums.
+Left out of the ticket sorting:
+
+- **Urgency as its own value.** It is part of the priority.
+- **Sorting again** after a ticket is edited, and sorting tickets from before this feature.
+- **Suggested replies** come with the agent workspace in Phase 5.
 
 Left out of the customer chat:
 

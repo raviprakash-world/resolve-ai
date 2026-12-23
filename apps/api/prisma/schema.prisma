@@ -233,6 +233,8 @@ model Ticket {
   subcategory    String              @default("")
   priority       TicketPriority      @default(medium)
   status         TicketStatus        @default(open)
+  /// TicketClassification in the shared package: what the AI found. Null until it has.
+  classification Json?
   assigneeId     String?             @map("assignee_id") @db.Uuid
   assignee       OrganizationMember? @relation("assignee", fields: [organizationId, assigneeId], references: [organizationId, id], onDelete: Restrict)
   teamId         String?             @map("team_id") @db.Uuid

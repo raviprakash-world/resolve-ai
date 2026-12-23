@@ -7,6 +7,7 @@ import { RateLimiter } from '../access/rate-limit.guard.js';
 import { AiClient, AiError } from '../ai/ai.client.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import { openTicket } from '../tickets/open-ticket.js';
+import { TicketClassifier } from '../tickets/ticket-classifier.js';
 import { toChatMessage } from './chat-message.js';
 
 /** Older messages reach the AI only through the summary. */
@@ -24,6 +25,7 @@ export class ChatService {
     private readonly limiter: RateLimiter,
     private readonly knowledge: KnowledgeService,
     private readonly ai: AiClient,
+    private readonly classifier: TicketClassifier,
   ) {}
 
   info(organizationId: string) {
@@ -117,15 +119,15 @@ export class ChatService {
   }
 
   /** Works without the AI. Never tells whether the email address is already known. */
-  askPerson(organizationId: string, token: string | undefined, contact: Contact) {
+  async askPerson(organizationId: string, token: string | undefined, contact: Contact) {
     const { name, email, message } = contact;
-    return this.inChat(organizationId, async (tx) => {
+    const { ticketNumber, newId } = await this.inChat(organizationId, async (tx) => {
       const { id } = await find(tx, organizationId, token);
       // The lock makes a second click wait, and then find the first ticket.
       await tx.$queryRaw`SELECT id FROM conversations
         WHERE id = ${id}::uuid AND organization_id = ${organizationId}::uuid FOR UPDATE`;
       const { ticket } = await find(tx, organizationId, token);
-      if (ticket) return { ticketNumber: ticket.number };
+      if (ticket) return { ticketNumber: ticket.number, newId: null };
 
       // Anyone can type any address, so a known customer's details stay as they are.
       await tx.customer.createMany({ data: { organizationId, name, email }, skipDuplicates: true });
@@ -145,8 +147,12 @@ export class ChatService {
         where: { id, organizationId },
         data: { ticketId: opened.id },
       });
-      return { ticketNumber: opened.number };
+      return { ticketNumber: opened.number, newId: opened.id };
     });
+    if (newId) {
+      await this.classifier.enqueue({ organizationId, ticketId: newId, hasPriority: false });
+    }
+    return { ticketNumber };
   }
 
   private async answer(

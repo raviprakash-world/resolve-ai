@@ -30,7 +30,7 @@ import { Conversation } from './conversation';
 import { ReplyForm } from './reply-form';
 import { categoryOptions, priorityOptions, StatusLabel } from './ticket-labels';
 import { useTicket } from './tickets-api';
-import { Timeline } from './timeline';
+import { isSetByAi, Timeline } from './timeline';
 
 export function TicketPage() {
   const { can } = useWorkspace();
@@ -115,6 +115,7 @@ function TicketSidebar({ ticket, canChange }: { ticket: Ticket; canChange: boole
         >
           {priorityOptions}
         </SelectField>
+        {isSetByAi(ticket.timeline, 'priority') && <SetByAi />}
         <SelectField
           label="Category"
           disabled={!canChange || change.isPending}
@@ -124,6 +125,7 @@ function TicketSidebar({ ticket, canChange }: { ticket: Ticket; canChange: boole
           <NativeSelectOption value="">Not set</NativeSelectOption>
           {categoryOptions}
         </SelectField>
+        {isSetByAi(ticket.timeline, 'category') && <SetByAi />}
         {ticket.subcategory && (
           <p className="break-words text-muted-foreground">Subcategory: {ticket.subcategory}</p>
         )}
@@ -138,6 +140,15 @@ function TicketSidebar({ ticket, canChange }: { ticket: Ticket; canChange: boole
           </div>
         )}
       </Section>
+      {ticket.classification && (
+        <Section title="AI assessment">
+          <p className="break-words">{ticket.classification.intent}</p>
+          <p className="text-muted-foreground">Mood: {ticket.classification.sentiment}</p>
+          {ticket.classification.team && !ticket.team && (
+            <p className="text-muted-foreground">Suggested team: {ticket.classification.team}</p>
+          )}
+        </Section>
+      )}
       <Section title="Customer">
         {customer.isDeleted ? (
           <p>{customer.name} (deleted)</p>
@@ -176,6 +187,8 @@ function TicketSidebar({ ticket, canChange }: { ticket: Ticket; canChange: boole
     </aside>
   );
 }
+
+const SetByAi = () => <p className="-mt-2 text-muted-foreground">Set by AI</p>;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

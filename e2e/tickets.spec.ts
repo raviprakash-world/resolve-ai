@@ -50,8 +50,19 @@ test('customer, ticket, assignment, note, reply by email, resolve', async ({ bro
     await page.getByRole('dialog').getByLabel('Team').selectOption({ label: 'Billing' });
     await page.getByRole('button', { name: 'Give to the least busy person' }).click();
     await expect(page.getByText(/used automatic assignment: .*assigned it to Tia/)).toBeVisible();
-    await page.getByLabel('Category').selectOption('billing');
-    await expect(page.getByText('changed category from not set to Billing')).toBeVisible();
+    const category = page.getByLabel('Category');
+    if (process.env.E2E_AI) {
+      await expect(page.getByText(/AI set category to Billing/)).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText('Set by AI')).toHaveCount(1);
+      await category.selectOption('account');
+      await expect(page.getByText('changed category from Billing to Account')).toBeVisible();
+      await expect(page.getByText('Set by AI')).toBeHidden();
+    } else {
+      await category.selectOption('billing');
+      await expect(page.getByText('changed category from not set to Billing')).toBeVisible();
+    }
+    // Chosen by a person while creating the ticket.
+    await expect(page.getByLabel('Priority')).toHaveValue('high');
   });
 
   await test.step('write a note, then a reply that reaches the customer', async () => {

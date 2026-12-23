@@ -80,7 +80,8 @@ const ticketFields = z.object({
 
 export const createTicketSchema = ticketFields.extend({
   customerId: z.uuid('Choose a customer'),
-  priority: ticketPrioritySchema.default('medium'),
+  /** Left out, or null for the category: the AI chooses. */
+  priority: ticketPrioritySchema.optional(),
   category: ticketCategorySchema.nullable().default(null),
   subcategory: ticketFields.shape.subcategory.default(''),
 });
@@ -171,7 +172,19 @@ export interface TicketChange {
   to?: string | null;
 }
 
-export type TicketActivityType = 'created' | 'updated' | 'auto_assigned';
+export type TicketActivityType = 'created' | 'updated' | 'auto_assigned' | 'classified';
+
+/** What the AI thinks of a ticket. People may have decided otherwise. */
+export interface TicketClassification {
+  category: TicketCategory | null;
+  subcategory: string | null;
+  priority: TicketPriority | null;
+  /** The name of the team that fits best. */
+  team: string | null;
+  /** What the customer wants, in one sentence. */
+  intent: string;
+  sentiment: 'positive' | 'neutral' | 'negative';
+}
 
 export type TimelineItem = { id: string; by: string; at: string } & (
   | { kind: 'comment'; body: string; isInternal: boolean }
@@ -186,4 +199,6 @@ export interface Ticket extends Omit<TicketSummary, 'customer'> {
   timeline: TimelineItem[];
   /** Set when the customer opened the ticket in the chat. Goes on if they keep chatting. */
   conversation: ChatMessage[] | null;
+  /** Null until the AI is done, and for good if it could not. */
+  classification: TicketClassification | null;
 }
