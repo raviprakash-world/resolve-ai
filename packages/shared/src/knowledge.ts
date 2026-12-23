@@ -43,4 +43,6 @@ export interface Passage {
   documentId: string;
   documentName: string;
   confidence: 'high' | 'medium';
+  /** Whether the customer chat may use the document. */
+  isPublic: boolean;
 }

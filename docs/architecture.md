@@ -104,6 +104,12 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
 29. **Background queues share `JobQueue`** (`apps/api/src/common/job-queue.ts`): retries, clean shutdown and
     failure handling. Extend it for a new kind of job.
 
+30. **Suggested replies are only drafts.** Nothing is stored, and nothing is sent without the agent's own
+    click on "Send reply". Agents get drafts from all documents, so the page marks sources that are not
+    shared with customers. Internal notes never go to the AI.
+31. **The AI never gets the customer's name for a draft.** With a German name it answered English
+    customers in German. It writes `{name}`, and the AI service fills it in.
+
 ## Adding a tenant table
 
 1. Add `organization_id`, and foreign keys that include it.

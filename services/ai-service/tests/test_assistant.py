@@ -57,7 +57,7 @@ def test_without_a_key_the_ai_is_off(client: TestClient, monkeypatch: pytest.Mon
     assert "not set up" in res.json()["error"]["message"]
 
 
-@pytest.mark.parametrize("path", ["embeddings", "answers", "classifications"])
+@pytest.mark.parametrize("path", ["embeddings", "answers", "classifications", "suggestions"])
 def test_needs_the_internal_key(client: TestClient, path: str) -> None:
     assert client.post(f"/internal/v1/{path}", json={}).status_code == 401
 
@@ -97,6 +97,32 @@ def test_an_answer_needs_a_real_source(
     assert (res["answered"], res["sources"]) == (answered, kept)
     assert res["follow_ups"] == (["a?", "c?"] if answered else [])
     assert len(res["summary"]) == 2_000
+
+
+def test_a_suggestion_names_only_real_sources(
+    client: TestClient, google: Callable[[Handler], None]
+) -> None:
+    reply = {
+        "language": "English",
+        "summary": "s",
+        "reply": "Hi {name}" + "r" * 10_001,
+        "next_action": "n",
+    }
+    seen: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request.content.decode())
+        return says({**reply, "sources": [1, 1, 5, -1]})
+
+    google(handler)
+    ticket = {"company": "Acme", "customer": "Cleo", "subject": "Help", "description": "Broken"}
+    messages = [{"from": "agent", "text": "Hello there"}]
+    body = {**ticket, "messages": messages, "passages": ["a", "b"]}
+    res = client.post("/internal/v1/suggestions", json=body, headers=HEADERS).json()
+    assert (res["sources"], len(res["reply"])) == ([1], 10_000)
+    assert res["reply"].startswith("Hi Cleor")
+    assert "Hello there" in seen[0]
+    assert "Cleo" not in seen[0]  # the name misled the model about the language
 
 
 def test_drops_values_that_are_not_allowed(

@@ -164,7 +164,7 @@ export class KnowledgeService {
       organizationId,
       (tx) =>
         tx.$queryRaw<(Omit<Passage, 'confidence'> & { score: number })[]>`
-          SELECT c.id, c.text, c.heading, c.page, d.id AS "documentId", d.name AS "documentName",
+          SELECT c.id, c.text, c.heading, c.page, d.id AS "documentId", d.name AS "documentName", d.is_public AS "isPublic",
             1 - ${distance} AS score
           FROM document_chunks c
           JOIN knowledge_documents d

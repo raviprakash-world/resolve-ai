@@ -22,11 +22,14 @@ import {
   listTicketsSchema,
   type Reply,
   replySchema,
+  type SuggestReply,
+  suggestReplySchema,
   type UpdateTicket,
   updateTicketSchema,
 } from '@resolveai/shared';
 import { Access, type Actor, CurrentActor } from '../access/access.js';
 import { RateLimit } from '../access/rate-limit.guard.js';
+import { ReplySuggester } from './reply-suggester.js';
 import { TicketsService } from './tickets.service.js';
 
 @ApiTags('tickets')
@@ -34,7 +37,10 @@ import { TicketsService } from './tickets.service.js';
 @Access('tickets:manage')
 @Controller('tickets')
 export class TicketsController {
-  constructor(private readonly tickets: TicketsService) {}
+  constructor(
+    private readonly tickets: TicketsService,
+    private readonly suggester: ReplySuggester,
+  ) {}
 
   @Get()
   @Access('tickets:read')
@@ -102,6 +108,18 @@ export class TicketsController {
     @Body({ schema: replySchema }) body: Reply,
   ) {
     await this.tickets.reply(actor, id, body);
+  }
+
+  /** Drafts a reply for the agent. Stores and sends nothing. */
+  @Post(':id/suggestion')
+  @RateLimit({ max: 60, seconds: 3600 })
+  @HttpCode(200)
+  async suggest(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: suggestReplySchema }) body: SuggestReply,
+  ) {
+    return { data: await this.suggester.suggest(actor, id, body) };
   }
 
   @Delete(':id')

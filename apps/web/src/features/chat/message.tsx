@@ -1,8 +1,9 @@
-import type { ChatMessage, ChatSource } from '@resolveai/shared';
+import type { ChatMessage } from '@resolveai/shared';
 import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import type { ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import { Button } from '@/components/ui/button';
+import { sourceLabel } from '@/features/knowledge/source-label';
 import { formatDateTime } from '@/lib/dates';
 
 export function Message({
@@ -24,7 +25,9 @@ export function Message({
         </Markdown>
       </div>
       {sources.length > 0 && (
-        <p className="text-sm text-muted-foreground">Source: {sources.map(label).join(' · ')}</p>
+        <p className="text-sm text-muted-foreground">
+          Source: {sources.map(sourceLabel).join(' · ')}
+        </p>
       )}
       <div className="flex items-center gap-1 text-xs text-muted-foreground">
         <time dateTime={at} className="mr-2">
@@ -87,6 +90,3 @@ const ExternalLink = ({ href, children }: { href?: string; children?: ReactNode 
     {children}
   </a>
 );
-
-const label = ({ documentName, heading, page }: ChatSource) =>
-  [documentName, heading ?? (page !== null && `page ${page}`)].filter(Boolean).join(', ');

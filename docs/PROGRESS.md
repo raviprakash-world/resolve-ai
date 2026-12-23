@@ -59,13 +59,11 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 - [x] New tickets, also from the chat, get category, subcategory and priority from the AI, marked as
       such. It also notes what the customer wants, their mood and a suggested team.
 
-Next: Phase 5, the agent workspace: suggested replies, live chat, notifications, conversations.
 
 Left out of the ticket sorting:
 
 - **Urgency as its own value.** It is part of the priority.
 - **Sorting again** after a ticket is edited, and sorting tickets from before this feature.
-- **Suggested replies** come with the agent workspace in Phase 5.
 
 Left out of the customer chat:
 
@@ -80,6 +78,21 @@ Left out of the knowledge base:
 - **Old files.** A new version replaces the file; there is no way back to an older one.
 - **Filters by document or label** in the search, and downloading the original.
 - **Scanned documents.** They need text recognition.
+
+## Phase 5: in progress
+
+- [x] Suggested replies: a summary, a draft with its sources and the next step. The agent takes the
+      draft over, asks for another one or dismisses it, then edits and sends it.
+
+Next:
+
+1. Live chat between customers and the team, with all conversations in one place.
+2. Notifications.
+
+Left out of the suggested replies:
+
+- **Storing drafts.** So analytics (Phase 6) cannot count yet how often agents use them.
+- **More than the last 20 messages** of a long ticket.
 
 ## Known issues
 

@@ -115,6 +115,7 @@ describe('tenant isolation', () => {
     await ours.patch(`/tickets/${their.ticketId}`, { subject: 'Hacked' }).expect(404);
     await ours.post(`/tickets/${their.ticketId}/resolve`).expect(404);
     await ours.post(`/tickets/${their.ticketId}/reply`, reply).expect(404);
+    await ours.post(`/tickets/${their.ticketId}/suggestion`, {}).expect(404);
     await ours.delete(`/tickets/${their.ticketId}`).expect(404);
     const document = `/knowledge/documents/${their.documentId}`;
     await ours.upload('put', `${document}/file`, 'x.txt', 'Hacked').expect(404);
@@ -138,6 +139,16 @@ describe('tenant isolation', () => {
     const { text } = await visitor.post('/messages', { text: 'Secret words' }).expect(201);
     expect(text).toContain('I am not sure');
     expect(text).not.toContain('Secret.txt');
+  });
+
+  it('drafts a reply only from own documents', async () => {
+    const customer = await ours.post('/customers', { name: 'Own' }).expect(201);
+    const customerId = (customer.body as { data: { id: string } }).data.id;
+    const body = { customerId, subject: 'Secret', description: 'words' };
+    const ticket = await ours.post('/tickets', body).expect(201);
+    const { id } = (ticket.body as { data: { id: string } }).data;
+    await ours.post(`/tickets/${id}/suggestion`, {}).expect(200);
+    expect(t.drafts.at(-1)!.passages).toEqual([]);
   });
 
   // The rest goes around the services, to prove that the database itself is a second barrier.

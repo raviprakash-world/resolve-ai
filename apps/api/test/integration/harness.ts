@@ -14,7 +14,12 @@ import { ENV, loadEnv } from '../../src/config/env.js';
 import { configureApp } from '../../src/configure-app.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { RedisService } from '../../src/database/redis.service.js';
-import { AiClient, AiError, type AnswerRequest } from '../../src/modules/ai/ai.client.js';
+import {
+  AiClient,
+  AiError,
+  type AnswerRequest,
+  type SuggestionRequest,
+} from '../../src/modules/ai/ai.client.js';
 import { DocumentIndexer } from '../../src/modules/knowledge/document-indexer.js';
 import { MailService } from '../../src/modules/mail/mail.service.js';
 import { TicketClassifier } from '../../src/modules/tickets/ticket-classifier.js';
@@ -51,6 +56,8 @@ export class TestApp {
   readonly aiErrors: AiError[] = [];
   /** Runs once, while a document is being read. */
   whileReading?: () => Promise<unknown>;
+  /** The tickets for which the AI had to write a reply. */
+  readonly drafts: SuggestionRequest[] = [];
   /** What the AI finds in the next tickets, or how it fails. Without any, it is not set up. */
   readonly findings: (TicketClassification | AiError)[] = [];
   /** Runs once, while the AI looks at a ticket. */
@@ -90,6 +97,15 @@ export class TestApp {
       await during?.();
       if (finding instanceof AiError) throw finding;
       return finding;
+    };
+    ai.suggestReply = (request) => {
+      this.drafts.push(request);
+      return Promise.resolve({
+        summary: 'A summary',
+        reply: `Draft ${this.drafts.length}`,
+        next_action: 'Send it',
+        sources: request.passages.map((_, i) => i),
+      });
     };
     ai.answer = (request) => {
       this.questions.push(request);

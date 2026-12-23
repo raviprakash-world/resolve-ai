@@ -29,6 +29,18 @@ export interface AiAnswer {
   summary: string;
 }
 
+export interface SuggestionRequest {
+  company: string;
+  customer: string;
+  subject: string;
+  description: string;
+  /** Oldest first. */
+  messages: { from: 'customer' | 'assistant' | 'agent'; text: string }[];
+  passages: string[];
+  /** A draft that was not good enough. */
+  previous?: string;
+}
+
 /** Its message is written for people. `isPermanent`: the same call cannot succeed later. */
 export class AiError extends ServiceUnavailableException {
   constructor(
@@ -63,6 +75,15 @@ export class AiClient {
 
   answer(request: AnswerRequest) {
     return this.call<AiAnswer>('/answers', { body: JSON.stringify(request) }, 25_000);
+  }
+
+  /** `sources` are positions in the passages. */
+  suggestReply(request: SuggestionRequest) {
+    return this.call<{ summary: string; reply: string; next_action: string; sources: number[] }>(
+      '/suggestions',
+      { body: JSON.stringify(request) },
+      30_000,
+    );
   }
 
   /** The AI service lets only the given values through. */

@@ -6,12 +6,13 @@ import { toast } from 'sonner';
 import { FormError, SubmitButton, TextAreaField } from '@/components/form';
 import { useChange } from '@/hooks/use-change';
 import { cn } from '@/lib/utils';
+import { ReplySuggestion } from './reply-suggestion';
 
 export function ReplyForm({ ticket: { id, customer } }: { ticket: Ticket }) {
   const canReply = customer.email !== null && !customer.isDeleted;
   const [wantsNote, setWantsNote] = useState(false);
   const isInternal = wantsNote || !canReply;
-  const { register, handleSubmit, formState, reset } = useForm({
+  const { register, handleSubmit, formState, reset, getValues, setValue } = useForm({
     resolver: zodResolver(replySchema.pick({ body: true })),
     defaultValues: { body: '' },
   });
@@ -53,6 +54,16 @@ export function ReplyForm({ ticket: { id, customer } }: { ticket: Ticket }) {
           Internal note
         </label>
       </fieldset>
+      {!isInternal && (
+        <ReplySuggestion
+          ticketId={id}
+          // Added to what the agent has typed, never in place of it.
+          use={(draft) => {
+            const body = [getValues('body').trim(), draft].filter(Boolean).join('\n\n');
+            setValue('body', body, { shouldValidate: true });
+          }}
+        />
+      )}
       <TextAreaField
         label={isInternal ? 'Note' : 'Reply'}
         rows={4}

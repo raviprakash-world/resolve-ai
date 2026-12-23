@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import type { ChatMessage } from './chat.js';
+import type { ChatMessage, ChatSource } from './chat.js';
 import type { Customer } from './customers.js';
+import type { Passage } from './knowledge.js';
 import { listSchema } from './organizations.js';
 
 export const ticketStatusSchema = z.enum([
@@ -110,6 +111,24 @@ export const replySchema = z.object({
   isInternal: z.boolean(),
 });
 export type Reply = z.infer<typeof replySchema>;
+
+export const suggestReplySchema = z.object({
+  /** The draft that the agent did not like. */
+  previous: z.string().max(10_000).optional(),
+});
+export type SuggestReply = z.infer<typeof suggestReplySchema>;
+
+export type SuggestedSource = ChatSource & Pick<Passage, 'isPublic'>;
+
+/** Written by the AI for the agent, who decides what to send. */
+export interface ReplySuggestion {
+  /** The main problem and what happened so far. */
+  summary: string;
+  reply: string;
+  nextAction: string;
+  /** Empty when no document supports the reply. */
+  sources: SuggestedSource[];
+}
 
 export const TICKET_SORTS = ['updated', 'newest', 'oldest', 'priority'] as const;
 

@@ -95,5 +95,22 @@ test('share a document, chat as a visitor, ask a person, see the ticket', async 
     }
   });
 
+  await test.step('the AI drafts a reply, the agent edits and sends it', async () => {
+    await page.getByRole('button', { name: 'Suggest reply' }).click();
+    const draft = page.getByRole('region', { name: 'Suggested reply' });
+    const off = page.getByRole('alert').filter({ hasText: 'AI is not set up' });
+    await expect(draft.or(off)).toBeVisible({ timeout: 50_000 });
+    if (process.env.E2E_AI) await expect(draft).toBeVisible();
+    const reply = page.getByLabel('Reply', { exact: true });
+    if (await draft.isVisible()) {
+      await draft.getByRole('button', { name: 'Use as draft' }).click();
+      await expect(reply).not.toHaveValue('');
+    }
+    await reply.press('End');
+    await reply.pressSequentially(' Checked by Cleo.');
+    await page.getByRole('button', { name: 'Send reply' }).click();
+    await expect(page.getByRole('article')).toContainText('Checked by Cleo.');
+  });
+
   expect([...team.problems, ...visitor.problems]).toEqual([]);
 });

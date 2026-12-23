@@ -1,4 +1,4 @@
-import type { Ticket, TimelineItem } from '@resolveai/shared';
+import type { ReplySuggestion, Ticket, TimelineItem } from '@resolveai/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -49,6 +49,43 @@ it('offers only notes when the customer has no email address', () => {
   show({ email: null });
   expect(screen.getByRole('radio', { name: 'Reply to customer' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Add note' })).toBeEnabled();
+});
+
+const suggestion: ReplySuggestion = {
+  summary: 'Wants a refund.',
+  reply: 'Hello Cleo, it takes 5 days.',
+  nextAction: 'Check the payment.',
+  sources: [
+    { documentName: 'policy.pdf', heading: null, page: 2, isPublic: true },
+    { documentName: 'margins.txt', heading: null, page: null, isPublic: false },
+  ],
+};
+
+it('adds a draft to what is typed, and sends nothing by itself', async () => {
+  api.mockResolvedValue({ data: suggestion });
+  show({});
+  await userEvent.type(screen.getByLabelText('Reply'), 'My words');
+  await userEvent.click(screen.getByRole('button', { name: 'Suggest reply' }));
+  expect(await screen.findByText('policy.pdf, page 2')).toBeVisible();
+  expect(screen.getByText('(not shared with customers)')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Write another' }));
+  expect(api).toHaveBeenLastCalledWith(
+    '/tickets/t1/suggestion',
+    expect.objectContaining({ body: { previous: suggestion.reply } }),
+  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Use as draft' }));
+  expect(screen.getByLabelText('Reply')).toHaveValue(`My words\n\n${suggestion.reply}`);
+  expect(api).not.toHaveBeenCalledWith('/tickets/t1/reply', expect.anything());
+});
+
+it('warns when no document supports a draft, and offers none for notes', async () => {
+  api.mockResolvedValue({ data: { ...suggestion, sources: [] } });
+  show({});
+  await userEvent.click(screen.getByRole('button', { name: 'Suggest reply' }));
+  expect(await screen.findByText(/No document answers this/)).toBeVisible();
+  await userEvent.click(screen.getByRole('radio', { name: 'Internal note' }));
+  expect(screen.queryByRole('region', { name: 'Suggested reply' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Suggest reply' })).toBeNull();
 });
 
 it.each([
