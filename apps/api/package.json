@@ -25,6 +25,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@resolveai/shared": "workspace:*",
+    "bullmq": "^6.9.0",
     "helmet": "^9.0.0",
     "ioredis": "^6.2.0",
     "nestjs-pino": "^5.3.2",

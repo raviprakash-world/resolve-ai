@@ -1,6 +1,7 @@
 # Database design
 
-Built so far: accounts, organizations, members, invitations, teams, the audit log, customers and tickets. The rest is the
+Built so far: accounts, organizations, members, invitations, teams, the audit log, customers, tickets and
+knowledge documents. The rest is the
 plan; tables arrive with the phase that uses them. `apps/api/prisma/schema.prisma` is the truth.
 
 ```mermaid
@@ -30,7 +31,6 @@ erDiagram
   Conversation |o--o{ Feedback : receives
   Organization ||--o{ KnowledgeDocument : owns
   KnowledgeDocument ||--o{ DocumentChunk : "split into"
-  DocumentChunk ||--o{ Embedding : "one per model"
   User ||--o{ Notification : receives
   User ||--o{ NotificationPreference : sets
   Organization ||--o{ AuditLog : records
@@ -48,10 +48,12 @@ erDiagram
   assignment uses it to take turns.
 - Ticket numbers count from 1 per organization, from `organizations.last_ticket_number`.
 - Comments, activities and assignments are append-only: the API's database role cannot change them.
+- A document has one current version. Its file is in `KnowledgeDocument.content`; older files are not kept.
+- `DocumentChunk` holds its own embedding: one model is in use at a time.
 - `Customer.tags` divides customers into segments.
 - Refresh, invitation and verification tokens are stored as hashes.
 - Members are deactivated, never deleted: tickets will point to them.
-- Soft deletion: customers, tickets, documents. Chunks and embeddings are really deleted, so
+- Soft deletion: customers and tickets. Documents and their chunks are really deleted, so
   removed knowledge cannot be retrieved.
 
 ## Indexes
@@ -62,7 +64,6 @@ erDiagram
 | Customer | `(organization_id, lower(email))` unique, only live customers | One profile per email address |
 | Ticket | `(organization_id, number)` unique | Readable ticket numbers |
 | Message | `(conversation_id, created_at)` | Loading a chat |
-| Embedding | HNSW, cosine | Similarity search |
 | SLAEvent | `(ticket_id, type, due_at)` unique | A retried job cannot alert twice |
 | Notification | `(user_id, read_at, created_at)` | Notification center |
 
@@ -70,5 +71,4 @@ Text search uses `ILIKE` without an index: PostgreSQL does not use trigram index
 security. Measured with 100,000 tickets in one organization: lists 40–60 ms, text search about 0.4 s
 per query. Full-text search is worth adding above that size.
 
-HNSW filters by organization *after* the vector scan, so a small tenant can get too few results.
-Phase 4 must test this and use pgvector's iterative scan.
+Vectors have no index on purpose, see decision 22 in [architecture.md](architecture.md).

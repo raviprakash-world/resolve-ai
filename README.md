@@ -5,7 +5,7 @@
 Multi-tenant customer support platform with an AI assistant, a knowledge base, tickets and SLA tracking.
 
 **Status: Phase 3 of 7.** People can sign up, create organizations, invite staff, manage teams, keep
-customer records and work on tickets. The AI assistant and the knowledge base are not built yet. See [docs/PROGRESS.md](docs/PROGRESS.md).
+customer records, work on tickets and search their own documents. The customer chat is not built yet. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 | Part | Stack |
 |---|---|

@@ -3,6 +3,7 @@ import { z } from 'zod';
 export * from './access.js';
 export * from './auth.js';
 export * from './customers.js';
+export * from './knowledge.js';
 export * from './organizations.js';
 export * from './tickets.js';
 

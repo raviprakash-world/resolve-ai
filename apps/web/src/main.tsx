@@ -10,6 +10,7 @@ import { ForgotPasswordPage, RegisterPage } from '@/features/auth/request-link-p
 import { SetPasswordPage } from '@/features/auth/set-password-page';
 import { CustomerPage } from '@/features/customers/customer-page';
 import { CustomersPage } from '@/features/customers/customers-page';
+import { KnowledgePage } from '@/features/knowledge/knowledge-page';
 import { CreateOrganizationPage } from '@/features/settings/create-organization-page';
 import { ProfilePage } from '@/features/settings/profile-page';
 import { SettingsPage } from '@/features/settings/settings-page';
@@ -43,6 +44,7 @@ const router = createBrowserRouter([
       { path: '/tickets/:id', element: <TicketPage /> },
       { path: '/customers', element: <CustomersPage /> },
       { path: '/customers/:id', element: <CustomerPage /> },
+      { path: '/knowledge', element: <KnowledgePage /> },
       { path: '/team', element: <MembersPage /> },
       { path: '/team/groups', element: <TeamsPage /> },
       { path: '/settings', element: <SettingsPage /> },

@@ -63,7 +63,8 @@ async def generate[T: BaseModel](
 async def call(model: str, method: str, body: dict[str, Any]) -> dict[str, Any]:
     key = get_settings().gemini_api_key.get_secret_value()
     if not key:
-        raise HTTPException(503, "AI is not set up: GEMINI_API_KEY is missing")
+        # 501, unlike 503: trying again does not help.
+        raise HTTPException(501, "AI is not set up: GEMINI_API_KEY is missing")
     async with new_client() as client:
         for wait in (*WAITS, None):
             try:

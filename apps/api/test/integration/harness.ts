@@ -1,12 +1,14 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import type { Me, Page, Member, Role } from '@resolveai/shared';
+import type { KnowledgeDocument, Me, Page, Member, Role } from '@resolveai/shared';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { ENV, loadEnv } from '../../src/config/env.js';
 import { configureApp } from '../../src/configure-app.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { RedisService } from '../../src/database/redis.service.js';
+import { AiClient, AiError } from '../../src/modules/ai/ai.client.js';
+import { DocumentIndexer } from '../../src/modules/knowledge/document-indexer.js';
 import { MailService } from '../../src/modules/mail/mail.service.js';
 
 export const PASSWORD = 'correct horse battery';
@@ -17,7 +19,7 @@ interface Person {
   cookie: string;
 }
 
-/** The real app on real PostgreSQL and Redis. Only outgoing mail is captured. */
+/** The real app on real PostgreSQL and Redis. Only outgoing mail and the AI service are replaced. */
 export async function startApp() {
   // Test files run in parallel and clear the rate limits, so each worker gets its own Redis database.
   const redis = new URL(process.env.REDIS_URL!);
@@ -37,6 +39,10 @@ export class TestApp {
   readonly mails: { to: string; subject: string; text: string }[] = [];
   mailServerIsUp = true;
   readonly prisma: PrismaService;
+  /** The next calls to the AI service fail with these errors, one each. */
+  readonly aiErrors: AiError[] = [];
+  /** Runs once, while a document is being read. */
+  whileReading?: () => Promise<unknown>;
   private count = 0;
 
   constructor(readonly app: NestExpressApplication) {
@@ -44,6 +50,20 @@ export class TestApp {
     app.get(MailService).deliver = (to, subject, lines) => {
       if (this.mailServerIsUp) this.mails.push({ to, subject, text: lines.join('\n') });
       return Promise.resolve(this.mailServerIsUp);
+    };
+    app.get(DocumentIndexer).retryDelay = 10;
+    const ai = app.get(AiClient);
+    ai.chunks = async (content) => {
+      const during = this.whileReading;
+      this.whileReading = undefined;
+      await during?.();
+      const paragraphs = Buffer.from(content).toString().split('\n\n');
+      return paragraphs.map((text, i) => ({ text, heading: null, page: i + 1 }));
+    };
+    ai.embed = (texts) => {
+      const error = this.aiErrors.shift();
+      if (error) return Promise.reject(error);
+      return Promise.resolve({ model: 'words', vectors: texts.map(wordVector) });
     };
   }
 
@@ -122,10 +142,23 @@ export class Client {
   post = (path: string, body?: object) => this.call('post', path).send(body);
   patch = (path: string, body: object) => this.call('patch', path).send(body);
   put = (path: string, body?: object) => this.call('put', path).send(body);
+  upload = (method: 'post' | 'put', path: string, name: string, content: string | Buffer) =>
+    this.call(method, path).attach('file', Buffer.from(content), name);
   delete = (path: string) => this.call('delete', path);
 
   async me() {
     return ((await this.get('/me').expect(200)).body as { data: Me }).data;
+  }
+
+  /** Waits until a document is no longer being processed. */
+  async indexed(name: string) {
+    for (let tries = 0; tries < 100; tries++) {
+      const res = await this.get('/knowledge/documents').expect(200);
+      const document = (res.body as Page<KnowledgeDocument>).data.find((d) => d.name === name);
+      if (document?.status !== 'processing') return document!;
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    throw new Error(`${name} was not indexed in time`);
   }
 
   async memberId() {
@@ -139,6 +172,15 @@ export class Client {
       .auth(this.person.accessToken, { type: 'bearer' })
       .set('x-organization-id', this.organizationId);
   }
+}
+
+/** Texts with the same words get similar vectors. */
+function wordVector(text: string) {
+  const vector = new Array<number>(768).fill(0);
+  for (const word of text.toLowerCase().match(/\w+/g) ?? []) {
+    vector[[...word].reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) % 768, 7)]! += 1;
+  }
+  return vector;
 }
 
 export function session(res: request.Response) {

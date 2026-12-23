@@ -14,6 +14,8 @@ export const PERMISSIONS = [
   'tickets:read',
   'tickets:manage',
   'tickets:delete',
+  'knowledge:read',
+  'knowledge:manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

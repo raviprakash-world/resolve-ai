@@ -14,6 +14,8 @@ const TENANT_TABLES = [
   'ticket_comments',
   'ticket_activities',
   'ticket_assignments',
+  'knowledge_documents',
+  'document_chunks',
 ];
 
 describe('tenant isolation', () => {
@@ -26,6 +28,7 @@ describe('tenant isolation', () => {
     invitationId: string;
     customerId: string;
     ticketId: string;
+    documentId: string;
   };
 
   beforeAll(async () => {
@@ -50,7 +53,12 @@ describe('tenant isolation', () => {
     });
     await theirs.post(`/tickets/${ticketId}/assign`, { assigneeId: memberId }).expect(204);
     await theirs.post(`/tickets/${ticketId}/reply`, { body: 'x', isInternal: true }).expect(204);
-    their = { memberId, teamId, invitationId, customerId, ticketId };
+    const upload = await theirs
+      .upload('post', '/knowledge/documents', 'Secret.txt', 'Secret words')
+      .expect(201);
+    const documentId = (upload.body as { data: { id: string } }).data.id;
+    await theirs.indexed('Secret.txt');
+    their = { memberId, teamId, invitationId, customerId, ticketId, documentId };
   });
   afterAll(() => t.app.close());
 
@@ -73,6 +81,8 @@ describe('tenant isolation', () => {
       `/tickets?teamId=${their.teamId}`,
       '/tickets/assignees',
       `/tickets/assignees?teamId=${their.teamId}`,
+      '/knowledge/documents',
+      '/knowledge/search?question=secret words',
     ]) {
       const { text } = await ours.get(path).expect(200);
       expect(text).not.toContain(theirs.email);
@@ -99,6 +109,10 @@ describe('tenant isolation', () => {
     await ours.post(`/tickets/${their.ticketId}/resolve`).expect(404);
     await ours.post(`/tickets/${their.ticketId}/reply`, reply).expect(404);
     await ours.delete(`/tickets/${their.ticketId}`).expect(404);
+    const document = `/knowledge/documents/${their.documentId}`;
+    await ours.upload('put', `${document}/file`, 'x.txt', 'Hacked').expect(404);
+    await ours.post(`${document}/reindex`).expect(404);
+    await ours.delete(document).expect(404);
     const ticket = { subject: 'x', description: 'x' };
     await ours.post('/tickets', { ...ticket, customerId: their.customerId }).expect(404);
     const customer = await ours.post('/customers', { name: 'Ours' }).expect(201);
@@ -162,6 +176,7 @@ describe('tenant isolation', () => {
       `UPDATE ticket_comments SET body = 'x'`,
       `DELETE FROM ticket_activities`,
       `DELETE FROM tickets`,
+      `UPDATE document_chunks SET text = 'x'`,
       `INSERT INTO "_PermissionToRole" VALUES ('members:manage', 'support_agent')`,
       `DELETE FROM _prisma_migrations`,
     ]) {

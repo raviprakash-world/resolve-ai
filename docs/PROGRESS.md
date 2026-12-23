@@ -52,18 +52,23 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 - [x] AI service: embeddings, answers with sources and ticket classification with Gemini, checked
       against the real API (`tests/test_live.py`).
 
-Nothing in the app calls these yet.
+- [x] Knowledge base: upload, background indexing with retries, new versions, search with sources and
+      confidence, for one organization only
 
 Next:
 
-1. Knowledge base: upload, storage, embeddings, retrieval. Start with a similarity threshold of 0.64:
-   in a first test of 8 questions, real matches scored 0.66 to 0.79 and others 0.62 at most.
-2. BullMQ worker for document jobs.
-3. Customer chat with sources, and turning a chat into a ticket.
-4. AI classification of new tickets, checked against the shared enums.
+1. Customer chat with sources, memory and feedback, and turning a chat into a ticket.
+2. AI classification of new tickets, checked against the shared enums.
+
+Left out of the knowledge base:
+
+- **Old files.** A new version replaces the file; there is no way back to an older one.
+- **Filters by document or label** in the search, and downloading the original.
+- **Scanned documents.** They need text recognition.
 
 ## Known issues
 
+- Files are stored in PostgreSQL, at most 200 per organization. Use object storage for more.
 - The API image is about 760 MB: pnpm installs the Prisma CLI as an optional peer of
   `@prisma/client`. It also brings `mysql2` and `effect`, which `pnpm audit` reports. The API does not use them. Fix
   in Phase 7.

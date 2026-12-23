@@ -26,11 +26,19 @@ export class PrismaService extends PrismaClient implements OnApplicationShutdown
    * Runs `work` in one transaction that can only see the rows of the given organization, user or
    * invitation. Tenant tables return no rows outside of it.
    */
-  scoped<T>(scope: keyof typeof SCOPES, value: string, work: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT set_config(${SCOPES[scope]}, ${value}, true)`;
-      return work(tx);
-    });
+  scoped<T>(
+    scope: keyof typeof SCOPES,
+    value: string,
+    work: (tx: Tx) => Promise<T>,
+    timeout = 5_000,
+  ): Promise<T> {
+    return this.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT set_config(${SCOPES[scope]}, ${value}, true)`;
+        return work(tx);
+      },
+      { timeout },
+    );
   }
 
   async onApplicationShutdown() {

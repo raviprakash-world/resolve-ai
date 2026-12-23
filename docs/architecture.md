@@ -8,11 +8,8 @@ flowchart LR
   N -- "/api (later /socket.io)" --> A[NestJS API]
   A --> P[(PostgreSQL + pgvector)]
   A --> R[(Redis)]
-  R --> W[BullMQ worker<br/>Phase 4]
-  W --> P
   A -- internal key --> F[FastAPI AI service]
-  W -- internal key --> F
-  F --> G[Gemini<br/>Phase 4]
+  F --> G[Gemini]
 ```
 
 Only nginx is published. PostgreSQL and Redis sit on a network with no internet access.
@@ -22,8 +19,8 @@ Only nginx is published. PostgreSQL and Redis sit on a network with no internet 
 | From → to | Protocol | Rule |
 |---|---|---|
 | Browser → API | REST under `/api/v1`, same origin | Zod schemas in `packages/shared` define shared bodies |
-| API, worker → AI service | HTTP under `/internal/v1`, `x-internal-key` | Every AI route is mounted under the key-checked router |
-| API → worker | BullMQ jobs in Redis | Jobs carry IDs, not data, so a retry reads fresh state |
+| API → AI service | HTTP under `/internal/v1`, `x-internal-key` | Every AI route is mounted under the key-checked router |
+| API → its BullMQ worker | Jobs in Redis | Jobs carry IDs, not data, so a retry reads fresh state |
 | Any → PostgreSQL | API uses `resolveai_app`; migrations use `resolveai_owner` | Prisma is the only migration tool |
 
 Responses are `{ "data": ... }` or `{ "error": { code, message, details?, requestId } }`.
@@ -36,8 +33,8 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
    sets the organization ID. Use `PrismaService.scoped()`;
    outside of it, tenant tables return no rows. `users` has no organization and no policy, so read
    users only through a membership.
-2. **Modular monolith plus one AI service.** The worker runs the API codebase as a second process,
-   so a slow document job cannot slow down requests.
+2. **Modular monolith plus one AI service.** The BullMQ worker runs inside the API process:
+   its jobs mostly wait for the network. Move it to a second process when jobs need real computing.
 3. **Only Node consumes queues.** Python stays a plain HTTP service; retries live in one place.
 4. **The AI service may be down.** Readiness reports `degraded` with HTTP 200. Only a failed
    database or Redis returns 503.
@@ -74,9 +71,19 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
 
 19. **Gemini is behind one file,** `services/ai-service/app/assistant/gemini.py`. It uses the REST API
     directly: two calls do not justify the SDK. Overload and timeouts are tried three times; without a
-    key, AI requests get a clear 503 and the rest of the product works.
+    key, AI requests get a clear 501 and the rest of the product works.
 20. **The model's reply is checked, not trusted.** An answer without a real source counts as not
     answered, and a category, priority or team that was not offered is dropped.
+
+21. **Document jobs can run twice or late without harm.** A job replaces all chunks in one transaction,
+    and only for the version it was made for. Until then the old version answers. Passing failures
+    are tried five times; the reason of a final failure is shown in the app.
+22. **Vector search has no index.** It compares a question with every chunk of the organization, so it
+    never misses one: 0.12 s for 20,000 chunks, about 4,000 pages. An HNSW index filters by
+    organization only after the scan, and can return too little for small organizations.
+23. **Relevance limits were measured** with 32 questions on one text: 0.60 kept all 16 right passages
+    and 5 of 16 wrong ones; from 0.70 (strong match) none was wrong. The answer model must still
+    decide whether a passage answers the question. Measure again for another embedding model.
 
 ## Adding a tenant table
 

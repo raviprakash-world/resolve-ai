@@ -9,6 +9,8 @@ const envSchema = z.object({
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   AI_SERVICE_URL: z.url({ protocol: /^https?$/ }),
   INTERNAL_API_KEY: z.string().min(32),
+  /** Search results below this similarity (0 to 1) are not relevant. Depends on the embedding model. */
+  KNOWLEDGE_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.6),
   JWT_SECRET: z.string().min(32),
   /** Where people open the web app. Used in emailed links; https also makes cookies Secure. */
   WEB_URL: z.url({ protocol: /^https?$/ }),

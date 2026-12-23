@@ -79,6 +79,7 @@ model Organization {
   members          OrganizationMember[]
   customers        Customer[]
   tickets          Ticket[]
+  documents        KnowledgeDocument[]
   invitations      Invitation[]
   teams            Team[]
   auditLogs        AuditLog[]
@@ -299,4 +300,52 @@ model TicketAssignment {
   @@index([organizationId, assigneeId, createdAt])
   @@index([organizationId, ticketId])
   @@map("ticket_assignments")
+}
+
+enum DocumentStatus {
+  processing
+  ready
+  failed
+
+  @@map("document_status")
+}
+
+model KnowledgeDocument {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  /// The file name. Unique, so a changed file becomes a new version and not a contradicting copy.
+  name           String
+  type           String
+  size           Int
+  /// The original file, needed to index it again.
+  content        Bytes
+  version        Int             @default(1)
+  status         DocumentStatus  @default(processing)
+  error          String?
+  /// The model of the current chunks. Vectors of different models cannot be compared.
+  embeddingModel String?         @map("embedding_model")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  chunks         DocumentChunk[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+  @@map("knowledge_documents")
+}
+
+/// A searchable piece of a document. Replaced as a whole when a version has been indexed.
+model DocumentChunk {
+  id             String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String                     @map("organization_id") @db.Uuid
+  documentId     String                     @map("document_id") @db.Uuid
+  document       KnowledgeDocument          @relation(fields: [organizationId, documentId], references: [organizationId, id], onDelete: Cascade)
+  position       Int
+  text           String
+  heading        String?
+  page           Int?
+  embedding      Unsupported("vector(768)")
+
+  @@unique([organizationId, documentId, position])
+  @@map("document_chunks")
 }

@@ -1,5 +1,5 @@
 import type { Me, Membership, Permission } from '@resolveai/shared';
-import { ChevronsUpDown, Contact, Settings, Ticket, Users } from 'lucide-react';
+import { BookOpen, ChevronsUpDown, Contact, Settings, Ticket, Users } from 'lucide-react';
 import {
   Link,
   Navigate,
@@ -46,6 +46,7 @@ export function useWorkspace() {
 const NAVIGATION: { to: string; label: string; icon: typeof Users; permission: Permission }[] = [
   { to: '/tickets', label: 'Tickets', icon: Ticket, permission: 'tickets:read' },
   { to: '/customers', label: 'Customers', icon: Contact, permission: 'customers:read' },
+  { to: '/knowledge', label: 'Knowledge', icon: BookOpen, permission: 'knowledge:read' },
   { to: '/team', label: 'Team', icon: Users, permission: 'members:read' },
   { to: '/settings', label: 'Settings', icon: Settings, permission: 'organization:update' },
 ];

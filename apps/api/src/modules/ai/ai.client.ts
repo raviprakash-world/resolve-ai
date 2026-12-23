@@ -1,6 +1,23 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { apiErrorSchema, type DocumentType } from '@resolveai/shared';
 import { currentRequestId } from '../../common/request-id.js';
 import { ENV, type Env } from '../../config/env.js';
+
+export interface Chunk {
+  text: string;
+  heading: string | null;
+  page: number | null;
+}
+
+/** Its message is written for people. `isPermanent`: the same call cannot succeed later. */
+export class AiError extends ServiceUnavailableException {
+  constructor(
+    message: string,
+    readonly isPermanent: boolean,
+  ) {
+    super({ code: 'AI_UNAVAILABLE', message });
+  }
+}
 
 /** The only place that talks to the Python AI service. */
 @Injectable()
@@ -9,13 +26,45 @@ export class AiClient {
 
   /** Uses an authenticated route, so a mismatched internal key shows up as "down". */
   async ping(): Promise<void> {
-    const res = await fetch(new URL('/internal/v1/ping', this.env.AI_SERVICE_URL), {
-      headers: {
-        'x-internal-key': this.env.INTERNAL_API_KEY,
-        'x-request-id': currentRequestId() ?? '',
-      },
-      signal: AbortSignal.timeout(2_000),
-    });
-    if (!res.ok) throw new Error(`AI service answered ${res.status}`);
+    await this.call('/ping', { method: 'GET' }, 2_000);
+  }
+
+  /** The text of a file, in pieces that fit a search index. */
+  async chunks(content: Uint8Array<ArrayBuffer>, type: DocumentType): Promise<Chunk[]> {
+    const path = `/documents/chunks?file_type=${type}`;
+    return (await this.call<{ chunks: Chunk[] }>(path, { body: content }, 70_000)).chunks;
+  }
+
+  /** One vector per text, in the same order. At most 100 texts. */
+  embed(texts: string[], kind: 'document' | 'query', timeout = 60_000) {
+    const body = JSON.stringify({ texts, kind });
+    return this.call<{ model: string; vectors: number[][] }>('/embeddings', { body }, timeout);
+  }
+
+  private async call<T>(path: string, init: RequestInit, timeout: number): Promise<T> {
+    let res: Response;
+    let body: unknown;
+    try {
+      res = await fetch(new URL(`/internal/v1${path}`, this.env.AI_SERVICE_URL), {
+        method: 'POST',
+        ...init,
+        headers: {
+          'content-type':
+            typeof init.body === 'string' ? 'application/json' : 'application/octet-stream',
+          'x-internal-key': this.env.INTERNAL_API_KEY,
+          'x-request-id': currentRequestId() ?? '',
+        },
+        signal: AbortSignal.timeout(timeout),
+      });
+      body = await res.json().catch(() => null);
+    } catch {
+      throw new AiError('The AI service does not answer', false);
+    }
+    if (res.ok) return body as T;
+    // Other errors are for developers, for example a wrong internal key.
+    const isForPeople = [413, 422, 501, 503].includes(res.status);
+    const message = isForPeople ? apiErrorSchema.safeParse(body).data?.error.message : undefined;
+    const isPermanent = res.status < 500 || res.status === 501;
+    throw new AiError(message ?? `The AI service answered ${res.status}`, isPermanent);
   }
 }

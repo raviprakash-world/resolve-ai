@@ -44,7 +44,7 @@ def test_without_a_key_the_ai_is_off(client: TestClient, monkeypatch: pytest.Mon
     monkeypatch.setenv("GEMINI_API_KEY", "")
     get_settings.cache_clear()
     res = client.post("/internal/v1/answers", json=QUESTION, headers=HEADERS)
-    assert res.status_code == 503
+    assert res.status_code == 501
     assert "not set up" in res.json()["error"]["message"]
 
 

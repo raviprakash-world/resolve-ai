@@ -70,13 +70,14 @@ async function send(path: string, options: Options, token?: string) {
   const headers = new Headers();
   if (token) headers.set('authorization', `Bearer ${token}`);
   if (organizationId) headers.set('x-organization-id', organizationId);
-  if (body !== undefined) headers.set('content-type', 'application/json');
-  const timeout = AbortSignal.timeout(15_000);
+  const isFile = body instanceof FormData; // the browser sets its content type
+  if (body !== undefined && !isFile) headers.set('content-type', 'application/json');
+  const timeout = AbortSignal.timeout(isFile ? 300_000 : 15_000);
   try {
     return await fetch(`/api/v1${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || isFile ? body : JSON.stringify(body),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
   } catch (err) {
