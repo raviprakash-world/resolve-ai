@@ -11,6 +11,8 @@ export const notificationSettingsSchema = z.object({
   ticket_assigned: channelSchema.default('email'),
   ticket_status: channelSchema.default('app'),
   ticket_created: channelSchema.default('app'),
+  sla_warning: channelSchema.default('app'),
+  sla_missed: channelSchema.default('email'),
 });
 export type NotificationSettings = z.infer<typeof notificationSettingsSchema>;
 export type NotificationKind = keyof NotificationSettings;
@@ -26,7 +28,7 @@ export interface Notification {
   id: string;
   kind: NotificationKind;
   ticket: { id: string; number: number; subject: string };
-  /** Who did it: a member, or the customer. */
+  /** Who did it: a member, or the customer. Without meaning for deadlines. */
   by: string;
   /** The new status, for ticket_status. */
   status: TicketStatus | null;
@@ -45,5 +47,7 @@ export function describeNotification({
 }: Pick<Notification, 'kind' | 'by' | 'status'>) {
   if (kind === 'ticket_assigned') return `${by} assigned a ticket to you`;
   if (kind === 'ticket_created') return `New ticket from ${by}`;
+  if (kind === 'sla_warning') return 'A ticket is close to its deadline';
+  if (kind === 'sla_missed') return 'A ticket has missed its deadline';
   return `${by} changed your ticket to ${STATUS_LABELS[status!]}`;
 }

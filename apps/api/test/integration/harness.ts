@@ -23,6 +23,7 @@ import {
 import { DocumentIndexer } from '../../src/modules/knowledge/document-indexer.js';
 import { MailService } from '../../src/modules/mail/mail.service.js';
 import { Notifier } from '../../src/modules/notifications/notifier.js';
+import { SlaMonitor } from '../../src/modules/sla/sla-monitor.js';
 import { TicketClassifier } from '../../src/modules/tickets/ticket-classifier.js';
 
 export const PASSWORD = 'correct horse battery';
@@ -45,6 +46,8 @@ export async function startApp() {
     .compile();
   const app = module.createNestApplication<NestExpressApplication>();
   configureApp(app);
+  // Test files share the database, so the test of the deadlines runs this job itself.
+  app.get(SlaMonitor).repeatEvery = undefined;
   await app.init();
   return new TestApp(app);
 }

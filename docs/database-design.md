@@ -1,7 +1,7 @@
 # Database design
 
 Built so far: accounts, organizations, members, invitations, teams, the audit log, customers, tickets,
-knowledge documents, the customer chat and notifications. The rest is the
+knowledge documents, the customer chat, notifications and deadlines. The rest is the
 plan; tables arrive with the phase that uses them. `apps/api/prisma/schema.prisma` is the truth.
 
 ```mermaid
@@ -24,8 +24,6 @@ erDiagram
   Ticket ||--o{ TicketComment : has
   Ticket ||--o{ TicketActivity : logs
   Ticket ||--o{ TicketAssignment : "assignment history"
-  Ticket ||--o{ SLAEvent : triggers
-  Organization ||--o{ SLAPolicy : configures
   Ticket |o--o{ Feedback : receives
   Organization ||--o{ KnowledgeDocument : owns
   KnowledgeDocument ||--o{ DocumentChunk : "split into"
@@ -51,6 +49,8 @@ erDiagram
 - `Conversation.agentId` is who answers; null means the AI. `ChatMessage.authorId` is set only for agents.
 - `Notification` belongs to one member; the API may change only `read_at` and `emailed_at`. What a member wants
   to hear is in `OrganizationMember.notificationSettings`; missing kinds follow the defaults in the code.
+- `Organization.slaPolicy` holds the targets and working hours; null means the defaults in the code. A ticket's
+  deadlines and its clock are columns of `Ticket`, written only by `modules/sla/clock.ts`.
 - `Conversation.ticketId` is unique, so a chat becomes one ticket at most.
 - A document has one current version. Its file is in `KnowledgeDocument.content`; older files are not kept.
 - `DocumentChunk` holds its own embedding: one model is in use at a time.
@@ -69,7 +69,8 @@ erDiagram
 | Ticket | `(organization_id, number)` unique | Readable ticket numbers |
 | ChatMessage | `(organization_id, conversation_id, created_at)` | Loading a chat |
 | Conversation | `(organization_id, last_message_at)`, `(organization_id, agent_id)` | Chat lists |
-| SLAEvent | `(ticket_id, type, due_at)` unique | A retried job cannot alert twice |
+| TicketActivity | `(ticket_id, type)` unique, only SLA alerts | A job that runs twice cannot alert twice |
+| Ticket | `(organization_id, due_at)`; `(sla_check_at)` where set | Lists by deadline; the job that looks for due ones |
 | Notification | `(organization_id, member_id, created_at)` | A member's notifications |
 
 Text search uses `ILIKE` without an index: PostgreSQL does not use trigram indexes under row-level

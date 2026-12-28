@@ -16,6 +16,7 @@ const SORT_LABELS: Record<ListTickets['sort'], string> = {
   newest: 'Newest first',
   oldest: 'Oldest first',
   priority: 'Highest priority',
+  due: 'Next deadline',
 };
 
 export function TicketsPage() {
@@ -103,6 +104,15 @@ export function TicketsPage() {
           <>
             <NativeSelectOption value="">Any category</NativeSelectOption>
             {categoryOptions}
+          </>,
+        )}
+        {select(
+          'sla',
+          'Deadline',
+          <>
+            <NativeSelectOption value="">Any deadline</NativeSelectOption>
+            <NativeSelectOption value="late">Late now</NativeSelectOption>
+            <NativeSelectOption value="missed">Missed a deadline</NativeSelectOption>
           </>,
         )}
         {select(

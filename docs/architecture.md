@@ -132,6 +132,17 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
     connected is read from the live connections. Visitors learn only yes or no. Automatic assignment puts
     members who are away last, but ignores who is connected: a ticket can wait until the morning.
 
+39. **Deadlines are stored with the ticket, not computed when read** (`modules/sla/clock.ts`). So lists can filter
+    and sort by them, and a changed policy leaves open tickets as they are. They move only with the priority,
+    the status and the first response. The clock of the solution stands still at "Pending customer"; the one
+    of the first response never does, or a status change could hide a missing answer. Late stays late.
+40. **One job a minute looks for what is due**, instead of one delayed job per deadline. A delayed job that
+    Redis loses would skip a deadline without a trace. The job finds tickets through `due_sla_checks`, the only
+    function that sees all organizations. It returns IDs; the rest happens inside one organization.
+41. **Each alert comes once per ticket.** The alerts are entries in the ticket's history with a unique index,
+    written in one transaction with the notifications. The price: a ticket that is late, solved, opened
+    again and late again is not escalated a second time. There is no table for SLA events.
+
 ## Adding a tenant table
 
 1. Add `organization_id`, and foreign keys that include it.

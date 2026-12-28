@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Due } from '@/features/sla/deadline';
 import { formatAgo, formatDateTime } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { PriorityLabel, StatusLabel } from './ticket-labels';
@@ -55,8 +56,13 @@ export function TicketList({
                     #{ticket.number} · {ticket.customer.name}
                   </div>
                 </TableCell>
-                <TableCell>
+                <TableCell className="whitespace-normal">
                   <StatusLabel status={ticket.status} />
+                  {ticket.dueAt && (
+                    <div>
+                      <Due at={ticket.dueAt} />
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="max-md:hidden">
                   <PriorityLabel priority={ticket.priority} />

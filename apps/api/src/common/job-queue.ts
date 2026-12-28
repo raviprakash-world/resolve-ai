@@ -17,8 +17,11 @@ export abstract class JobQueue<T extends object>
   protected readonly logger = new Logger(this.constructor.name);
   private readonly queue: Queue;
   private worker?: Worker;
+  private scheduling?: NodeJS.Timeout;
   /** Milliseconds before the second try; it doubles each time. */
   retryDelay = 5_000;
+  /** Milliseconds between runs that nobody has to start, for work that looks for itself what to do. */
+  repeatEvery?: number;
 
   constructor(
     private readonly name: string,
@@ -65,6 +68,11 @@ export abstract class JobQueue<T extends object>
       connection: { url: this.redisUrl },
       concurrency: 2,
     });
+    const { repeatEvery } = this;
+    if (repeatEvery) {
+      this.scheduling = setInterval(() => void this.schedule(repeatEvery), repeatEvery);
+      this.worker.once('ready', () => void this.schedule(repeatEvery));
+    }
     this.worker.on('error', (err) => this.logger.error(`Worker: ${err.message}`));
     this.worker.on('failed', (job: Job<T> | undefined, err) => {
       if (job) {
@@ -75,8 +83,28 @@ export abstract class JobQueue<T extends object>
     });
   }
 
+  /** Does nothing if it is there already. Redis can lose it, and nothing else would notice. */
+  async schedule(every: number) {
+    try {
+      await this.queue.waitUntilReady();
+      if (await this.queue.getJobScheduler(this.name)) return;
+      await this.queue.upsertJobScheduler(
+        this.name,
+        { every },
+        {
+          name: this.name,
+          data: {},
+          opts: { removeOnComplete: true, removeOnFail: { count: 100 } },
+        },
+      );
+    } catch (err) {
+      this.logger.error(`Could not schedule: ${(err as Error).message}`);
+    }
+  }
+
   /** Waits for running jobs. One that is cut off runs again after the restart. */
   async beforeApplicationShutdown() {
+    clearInterval(this.scheduling);
     // Without Redis there is nothing to wait for, and a normal close would never end.
     const isOffline = this.redis.client.status !== 'ready';
     await this.worker?.close(isOffline);

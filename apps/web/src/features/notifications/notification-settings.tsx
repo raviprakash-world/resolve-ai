@@ -17,6 +17,8 @@ const KINDS: Record<NotificationKind, string> = {
   ticket_assigned: 'A ticket is assigned to me',
   ticket_status: 'Someone changes the status of my ticket',
   ticket_created: 'A new ticket arrives',
+  sla_warning: 'A deadline is close',
+  sla_missed: 'A deadline is missed',
 };
 const CHANNELS: Record<NotificationChannel, string> = {
   email: 'In the app and by email',

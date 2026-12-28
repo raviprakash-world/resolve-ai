@@ -12,6 +12,7 @@ import { LiveModule } from './modules/live/live.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
+import { SlaModule } from './modules/sla/sla.module.js';
 import { TicketsModule } from './modules/tickets/tickets.module.js';
 
 @Module({
@@ -28,6 +29,7 @@ import { TicketsModule } from './modules/tickets/tickets.module.js';
     CustomersModule,
     TicketsModule,
     NotificationsModule,
+    SlaModule,
     KnowledgeModule,
     ChatModule,
   ],

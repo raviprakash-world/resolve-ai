@@ -1,5 +1,6 @@
 import { toast } from 'sonner';
 import { reloadMe } from '@/features/auth/session';
+import { SlaSettings } from '@/features/sla/sla-settings';
 import { useWorkspace } from '@/layouts/app-shell';
 import { api } from '@/lib/api';
 import { ChatSettings } from './chat-settings';
@@ -22,6 +23,7 @@ export function SettingsPage() {
             submitLabel="Save changes"
             save={save}
           />
+          <SlaSettings />
           <ChatSettings organization={membership.organization} />
         </>
       ) : (

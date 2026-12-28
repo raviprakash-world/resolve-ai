@@ -130,7 +130,7 @@ export interface ReplySuggestion {
   sources: SuggestedSource[];
 }
 
-export const TICKET_SORTS = ['updated', 'newest', 'oldest', 'priority'] as const;
+export const TICKET_SORTS = ['updated', 'newest', 'oldest', 'priority', 'due'] as const;
 
 export const listTicketsSchema = listSchema.extend({
   status: z.enum([...ticketStatusSchema.options, 'active']).optional(),
@@ -139,6 +139,8 @@ export const listTicketsSchema = listSchema.extend({
   assignee: z.union([z.enum(['me', 'none']), z.uuid()]).optional(),
   teamId: z.uuid().optional(),
   customerId: z.uuid().optional(),
+  /** late: has a deadline to meet that is over. missed: the same, or met one too late. */
+  sla: z.enum(['late', 'missed']).optional(),
   sort: z.enum(TICKET_SORTS).default('updated'),
 });
 export type ListTickets = z.infer<typeof listTicketsSchema>;
@@ -173,6 +175,8 @@ export interface TicketSummary {
   customer: Named;
   assignee: Named | null;
   team: Named | null;
+  /** The next deadline. Null when there is none, or while the clock is paused. */
+  dueAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -192,7 +196,23 @@ export interface TicketChange {
   to?: string | null;
 }
 
-export type TicketActivityType = 'created' | 'updated' | 'auto_assigned' | 'classified';
+export type TicketActivityType =
+  | 'created'
+  | 'updated'
+  | 'auto_assigned'
+  | 'classified'
+  /** Close to a deadline, or past it. */
+  | 'response_warning'
+  | 'response_missed'
+  | 'resolution_warning'
+  | 'resolution_missed';
+
+export interface TicketDeadlines {
+  /** firstResponseAt says whether it is met. */
+  responseDueAt: string;
+  /** Null while the clock is paused. resolvedAt says whether it is met. */
+  resolutionDueAt: string | null;
+}
 
 /** What the AI thinks of a ticket. People may have decided otherwise. */
 export interface TicketClassification {
@@ -214,6 +234,9 @@ export type TimelineItem = { id: string; by: string; at: string } & (
 export interface Ticket extends Omit<TicketSummary, 'customer'> {
   description: string;
   resolvedAt: string | null;
+  firstResponseAt: string | null;
+  /** Null for a ticket without deadlines. */
+  deadlines: TicketDeadlines | null;
   customer: Pick<Customer, 'id' | 'name' | 'email' | 'phone' | 'company'> & { isDeleted: boolean };
   /** Oldest first. */
   timeline: TimelineItem[];

@@ -9,8 +9,9 @@ import { JobQueue } from '../../common/job-queue.js';
 import { ENV, type Env } from '../../config/env.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { RedisService } from '../../database/redis.service.js';
-import { Prisma } from '../../generated/prisma/client.js';
+import { Prisma, type Ticket } from '../../generated/prisma/client.js';
 import { AiClient } from '../ai/ai.client.js';
+import { loadPolicy, moveClock } from '../sla/clock.js';
 import { recordActivity } from './release-tickets.js';
 
 interface ClassifyJob {
@@ -69,8 +70,7 @@ export class TicketClassifier extends JobQueue<ClassifyJob> {
         updates.flatMap((u) => (u.changes as unknown as TicketChange[]).map((c) => c.field)),
       );
 
-      const data: Pick<Prisma.TicketUncheckedUpdateInput, 'category' | 'subcategory' | 'priority'> =
-        {};
+      const data: Partial<Pick<Ticket, 'category' | 'subcategory' | 'priority'>> = {};
       if (found.priority && !hasPriority && !touched.has('priority')) {
         data.priority = found.priority;
       }
@@ -85,7 +85,13 @@ export class TicketClassifier extends JobQueue<ClassifyJob> {
         ([field, to]) => ({ field, from: null, to }) as TicketChange,
       );
       if (changes.length === 0) return;
-      await tx.ticket.update({ where: { id: ticketId, organizationId }, data });
+      const { priority } = data;
+      const policy = await loadPolicy(tx, organizationId);
+      const clock = priority && moveClock(current, { priority }, policy, new Date());
+      await tx.ticket.update({
+        where: { id: ticketId, organizationId },
+        data: { ...data, ...clock },
+      });
       await recordActivity(
         tx,
         { organizationId, memberId: null },

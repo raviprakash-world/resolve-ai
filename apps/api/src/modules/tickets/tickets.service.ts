@@ -32,6 +32,7 @@ import { Live } from '../live/live.js';
 import { MailService } from '../mail/mail.service.js';
 import { Notifier } from '../notifications/notifier.js';
 import { audit } from '../organizations/audit.js';
+import { loadPolicy, moveClock, recordResponse } from '../sla/clock.js';
 import { openTicket } from './open-ticket.js';
 import { recordActivity } from './release-tickets.js';
 import { TicketClassifier } from './ticket-classifier.js';
@@ -49,7 +50,17 @@ const ORDER = {
   newest: [{ number: 'desc' }],
   oldest: [{ number: 'asc' }],
   priority: [{ priority: 'desc' }, { number: 'asc' }],
+  due: [{ dueAt: { sort: 'asc', nulls: 'last' } }, { number: 'asc' }],
 } satisfies Record<ListTickets['sort'], Prisma.TicketOrderByWithRelationInput[]>;
+
+/** What the system does without a person. */
+const BY_ITSELF: Record<string, string | undefined> = {
+  classified: 'AI',
+  response_warning: 'ResolveAI',
+  response_missed: 'ResolveAI',
+  resolution_warning: 'ResolveAI',
+  resolution_missed: 'ResolveAI',
+};
 
 @Injectable()
 export class TicketsService {
@@ -62,10 +73,16 @@ export class TicketsService {
   ) {}
 
   list({ organizationId, memberId }: Actor, query: ListTickets): Promise<Page<TicketSummary>> {
-    const { search, status, assignee, priority, category, teamId, customerId } = query;
+    const { search, status, assignee, priority, category, teamId, customerId, sla } = query;
     const { page, pageSize } = query;
     const contains = { contains: search, mode: 'insensitive' as const };
     const number = search?.match(/^#?(\d{1,9})$/)?.[1];
+    const { responseDueAt, resolutionDueAt } = this.prisma.ticket.fields;
+    const missed: Prisma.TicketWhereInput[] = [
+      { dueAt: { lt: new Date() } },
+      { firstResponseAt: { gt: responseDueAt } },
+      { resolvedAt: { gt: resolutionDueAt } },
+    ];
     const where: Prisma.TicketWhereInput = {
       organizationId,
       deletedAt: null,
@@ -75,6 +92,8 @@ export class TicketsService {
       customerId,
       status: status === 'active' ? { in: [...ACTIVE_STATUSES] } : status,
       assigneeId: assignee === 'me' ? memberId : assignee === 'none' ? null : assignee,
+      ...(sla === 'late' && { dueAt: { lt: new Date() } }),
+      ...(sla === 'missed' && { AND: { OR: missed } }),
       ...(search && {
         OR: [
           { subject: contains },
@@ -122,7 +141,7 @@ export class TicketsService {
         ...activities.map((a) => ({
           kind: 'activity' as const,
           id: a.id,
-          by: a.type === 'classified' ? 'AI' : (a.actor?.user.name ?? ticket.customer.name),
+          by: BY_ITSELF[a.type] ?? a.actor?.user.name ?? ticket.customer.name,
           at: a.createdAt.toISOString(),
           type: a.type as TicketActivityType,
           changes: a.changes as unknown as TicketChange[],
@@ -133,6 +152,11 @@ export class TicketsService {
         ...toSummary(ticket),
         description: ticket.description,
         resolvedAt: ticket.resolvedAt?.toISOString() ?? null,
+        firstResponseAt: ticket.firstResponseAt?.toISOString() ?? null,
+        deadlines: ticket.responseDueAt && {
+          responseDueAt: ticket.responseDueAt.toISOString(),
+          resolutionDueAt: ticket.resolutionDueAt?.toISOString() ?? null,
+        },
         customer: {
           id: ticket.customerId,
           name,
@@ -161,7 +185,7 @@ export class TicketsService {
         });
         if (!customer) throw new NotFoundException('Customer not found');
         const ticket = await openTicket(tx, actor, input);
-        const news = await this.notifier.record(tx, actor, 'ticket_created', ticket.id, null);
+        const news = await this.notifier.record(tx, actor, 'ticket_created', ticket.id, {});
         return { ticket, news };
       },
     );
@@ -196,7 +220,12 @@ export class TicketsService {
       }
 
       const data: Prisma.TicketUncheckedUpdateInput = { ...input };
-      if (changesStatus && status === 'resolved') data.resolvedAt = new Date();
+      const now = new Date();
+      if (changesStatus || (input.priority && input.priority !== ticket.priority)) {
+        const policy = await loadPolicy(tx, organizationId);
+        Object.assign(data, moveClock(ticket, input, policy, now));
+      }
+      if (changesStatus && status === 'resolved') data.resolvedAt = now;
       if (changesStatus && ticket.status === 'resolved' && status === 'open') {
         data.resolvedAt = null;
         // Whoever solved it may have been deactivated since.
@@ -210,7 +239,7 @@ export class TicketsService {
       await recordActivity(tx, actor, [id], 'updated', changes);
       const assigneeId = data.assigneeId === null ? null : ticket.assigneeId;
       if (!changesStatus || !assigneeId) return [];
-      return this.notifier.record(tx, actor, 'ticket_status', id, assigneeId, status);
+      return this.notifier.record(tx, actor, 'ticket_status', id, { id: assigneeId }, status);
     });
     await this.notifier.deliver(organizationId, news);
   }
@@ -259,7 +288,7 @@ export class TicketsService {
       });
       await recordActivity(tx, actor, [id], input.auto ? 'auto_assigned' : 'updated', changes);
       if (!assigneeId || assigneeId === ticket.assigneeId) return [];
-      return this.notifier.record(tx, actor, 'ticket_assigned', id, assigneeId);
+      return this.notifier.record(tx, actor, 'ticket_assigned', id, { id: assigneeId });
     });
     await this.notifier.deliver(organizationId, news);
   }
@@ -316,6 +345,7 @@ export class TicketsService {
     }
 
     await this.prisma.scoped('organization', organizationId, async (tx) => {
+      if (!isInternal) await recordResponse(tx, organizationId, id, new Date());
       await tx.ticketComment.create({
         data: { organizationId, ticketId: id, authorId: memberId, body, isInternal },
       });
@@ -426,6 +456,7 @@ const toSummary = (t: TicketRow): TicketSummary => ({
   customer: { id: t.customerId, name: t.customer.name },
   assignee: t.assignee && { id: t.assignee.id, name: t.assignee.user.name },
   team: t.team,
+  dueAt: t.dueAt?.toISOString() ?? null,
   createdAt: t.createdAt.toISOString(),
   updatedAt: t.updatedAt.toISOString(),
 });

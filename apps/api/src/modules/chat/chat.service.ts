@@ -175,7 +175,12 @@ export class ChatService {
           where: { organizationId, email, deletedAt: null },
         });
         const byCustomer = { organizationId, memberId: null };
+        // Someone from the team may have answered in the chat already.
+        const answer = await tx.chatMessage.findFirst({
+          where: { organizationId, conversationId: id, role: 'agent' },
+        });
         const opened = await openTicket(tx, byCustomer, {
+          firstResponseAt: answer && new Date(),
           customerId: customer.id,
           subject: message.split('\n')[0]!.slice(0, 200),
           description: message,
@@ -188,7 +193,7 @@ export class ChatService {
             waitingSince: agentId ? waitingSince : (waitingSince ?? new Date()),
           },
         });
-        const news = await this.notifier.record(tx, byCustomer, 'ticket_created', opened.id, null);
+        const news = await this.notifier.record(tx, byCustomer, 'ticket_created', opened.id, {});
         return { ticketNumber: opened.number, newId: opened.id, conversationId: id, news };
       },
     );

@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/dialog';
 import { NativeSelectOption } from '@/components/ui/native-select';
 import { readNotifications } from '@/features/notifications/notifications-api';
+import { Deadlines } from '@/features/sla/deadline';
 import { useChange } from '@/hooks/use-change';
 import { useWorkspace } from '@/layouts/app-shell';
 import { formatDateTime } from '@/lib/dates';
@@ -142,6 +143,11 @@ function TicketSidebar({ ticket, canChange }: { ticket: Ticket; canChange: boole
         )}
         <FormError error={change.error} />
       </div>
+      {ticket.deadlines && (
+        <Section title="Deadlines">
+          <Deadlines ticket={ticket} />
+        </Section>
+      )}
       <Section title="Assigned to">
         <p>{ticket.assignee?.name ?? 'Nobody'}</p>
         {ticket.team && <p className="text-muted-foreground">Team {ticket.team.name}</p>}

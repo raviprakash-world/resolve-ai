@@ -9,7 +9,7 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 | 3 Customers and tickets | **Done**, 2026-12-22 |
 | 4 AI and RAG | **Done**, 2026-12-23 |
 | 5 Agent workspace and real time | **Done**, 2026-12-28 |
-| 6 SLA and analytics | |
+| 6 SLA and analytics | SLA and escalation done, analytics open |
 | 7 Production readiness | CI done early, 2026-12-22 |
 
 ## Phase 2: verified
@@ -42,7 +42,6 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 
 - **Answers by email.** Customers cannot answer a reply by email; the email says so. Customer chat in
   Phase 4 is the first way back.
-- **SLA deadline and escalation** (Phase 6).
 - **Custom categories.** The list is fixed in `packages/shared/src/tickets.ts`.
 
 ## Phase 4: verified
@@ -91,7 +90,24 @@ Left out of the knowledge base:
 - [x] Availability: each member is available, away or offline. Visitors see whether someone is there, and
       automatic assignment passes over people who are away.
 
-Next: Phase 6 (SLA, escalation, analytics).
+## Phase 6: in progress
+
+- [x] Deadlines for the first response and the solution, by priority. Admins set the targets, the working hours
+      and the time zone. The time for the solution stands still while a ticket waits for the customer.
+- [x] A warning after 75% of the time, and an escalation to managers and admins when a deadline is missed.
+      Both are in the ticket's history, and come once.
+- [x] Ticket list: late now, missed a deadline, next deadline first.
+- [ ] Analytics, with the share of tickets in time
+
+Next: analytics.
+
+Left out of the deadlines:
+
+- **Different hours per day, breaks and holidays.** One window applies to all working days.
+- **Assigning a late ticket to someone else.** An escalation tells people; they decide.
+- **Several escalation levels**, and targets per team or customer.
+- **Deadlines for tickets from before this version.**
+
 
 Left out of the availability:
 
@@ -100,7 +116,6 @@ Left out of the availability:
 
 Left out of the notifications:
 
-- **SLA warnings and escalations.** They come with those features in Phase 6.
 - **Assigning a ticket only to a team** tells nobody. Everyone has already heard of the new ticket.
 - **Deleting old notifications.** Add a cleanup job with the other scheduled jobs in Phase 6.
 - **Other organizations.** Someone who works in several sees only the notifications of the open one, and

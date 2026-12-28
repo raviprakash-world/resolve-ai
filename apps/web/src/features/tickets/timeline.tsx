@@ -2,6 +2,7 @@ import {
   CATEGORY_LABELS,
   PRIORITY_LABELS,
   STATUS_LABELS,
+  type TicketActivityType,
   type TicketChange,
   type TimelineItem,
 } from '@resolveai/shared';
@@ -38,9 +39,17 @@ export function Timeline({ items }: { items: TimelineItem[] }) {
 
 const Time = ({ at }: { at: string }) => <time dateTime={at}>{formatDateTime(at)}</time>;
 
+const ALERTS: Partial<Record<TicketActivityType, string>> = {
+  response_warning: 'warned that the first response is due soon',
+  response_missed: 'escalated the ticket: the first response is late',
+  resolution_warning: 'warned that the solution is due soon',
+  resolution_missed: 'escalated the ticket: the solution is late',
+};
+
 function describe({ type, changes }: Extract<TimelineItem, { kind: 'activity' }>) {
   if (type === 'created') return 'created the ticket';
   if (type === 'classified') return `set ${changes.map(describeResult).join(', ')}`;
+  if (type in ALERTS) return ALERTS[type];
   const text = changes.map(describeChange).join(', ');
   return type === 'auto_assigned' ? `used automatic assignment: ${text}` : text;
 }

@@ -110,7 +110,13 @@ describe('notifications', () => {
   it('follows what each person has chosen', async () => {
     const settings = (await bob.get('/notifications/settings').expect(200)).body as object;
     expect(settings).toEqual({
-      data: { ticket_assigned: 'email', ticket_status: 'app', ticket_created: 'app' },
+      data: {
+        ticket_assigned: 'email',
+        ticket_status: 'app',
+        ticket_created: 'app',
+        sla_warning: 'app',
+        sla_missed: 'email',
+      },
     });
     await choose(bob, { ticket_assigned: 'off', ticket_created: 'email', ticket_status: 'app' });
     await assign(bobId);

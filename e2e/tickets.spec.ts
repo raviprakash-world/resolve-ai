@@ -45,6 +45,20 @@ test('customer, ticket, assignment, note, reply by email, resolve', async ({ bro
     await expect(page.getByRole('heading', { name: 'Charged twice' })).toBeVisible();
   });
 
+  await test.step('change the deadlines, and see those of the ticket', async () => {
+    const ticket = page.url();
+    await expect(page.getByText('Due in 30 minutes')).toBeVisible();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByLabel('Critical: first response').fill('5m');
+    await page.getByRole('button', { name: 'Save deadlines' }).click();
+    await expect(page.getByText('Deadlines saved')).toBeVisible();
+    await page.goto(ticket);
+    await page.getByLabel('Priority').selectOption('critical');
+    await expect(page.getByText(/Due in [45] minutes/)).toBeVisible();
+    await page.getByLabel('Priority').selectOption('high');
+    await expect(page.getByText(/Due in (29|30) minutes/)).toBeVisible();
+  });
+
   await test.step('assign it automatically and classify it', async () => {
     await page.getByRole('button', { name: 'Assign', exact: true }).click();
     await page.getByRole('dialog').getByLabel('Team').selectOption({ label: 'Billing' });

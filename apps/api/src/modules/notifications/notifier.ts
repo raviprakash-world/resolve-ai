@@ -9,6 +9,7 @@ import { JobQueue } from '../../common/job-queue.js';
 import { ENV, type Env } from '../../config/env.js';
 import { PrismaService, type Tx } from '../../database/prisma.service.js';
 import { RedisService } from '../../database/redis.service.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { Live } from '../live/live.js';
 import { MailService } from '../mail/mail.service.js';
 import { notificationNames } from './notification-names.js';
@@ -40,13 +41,13 @@ export class Notifier extends JobQueue<EmailJob> {
     super('notifications', env.REDIS_URL, redis);
   }
 
-  /** `to` is one member, or null for everyone who can see tickets. Nobody hears of their own doing. */
+  /** `to` narrows down who hears of it: everyone who can see tickets. Nobody hears of their own doing. */
   async record(
     tx: Tx,
     { organizationId, memberId: actorId }: { organizationId: string; memberId: string | null },
     kind: NotificationKind,
     ticketId: string,
-    to: string | null,
+    to: Prisma.OrganizationMemberWhereInput,
     status?: TicketStatus,
   ): Promise<Recorded[]> {
     const members = await tx.organizationMember.findMany({
@@ -54,7 +55,7 @@ export class Notifier extends JobQueue<EmailJob> {
         organizationId,
         isActive: true,
         role: { permissions: { some: { key: 'tickets:read' } } },
-        ...(to && { id: to }),
+        AND: to,
         ...(actorId && { NOT: { id: actorId } }),
       },
       select: { id: true, notificationSettings: true },

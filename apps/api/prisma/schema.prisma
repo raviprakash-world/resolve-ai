@@ -78,6 +78,8 @@ model Organization {
   lastTicketNumber Int                  @default(0) @map("last_ticket_number")
   /// Whether anyone with the link can use the customer chat.
   chatEnabled      Boolean              @default(false) @map("chat_enabled")
+  /// SlaPolicy in the shared package. Null: the default one.
+  slaPolicy        Json?                @map("sla_policy")
   members          OrganizationMember[]
   conversations    Conversation[]
   customers        Customer[]
@@ -227,38 +229,54 @@ enum TicketPriority {
 }
 
 model Ticket {
-  id             String              @id @default(uuid(7)) @db.Uuid
-  organizationId String              @map("organization_id") @db.Uuid
-  organization   Organization        @relation(fields: [organizationId], references: [id])
+  id               String              @id @default(uuid(7)) @db.Uuid
+  organizationId   String              @map("organization_id") @db.Uuid
+  organization     Organization        @relation(fields: [organizationId], references: [id])
   /// Counts from 1 in each organization.
-  number         Int
-  customerId     String              @map("customer_id") @db.Uuid
-  customer       Customer            @relation(fields: [organizationId, customerId], references: [organizationId, id])
-  subject        String
-  description    String
+  number           Int
+  customerId       String              @map("customer_id") @db.Uuid
+  customer         Customer            @relation(fields: [organizationId, customerId], references: [organizationId, id])
+  subject          String
+  description      String
   /// One of TICKET_CATEGORIES in the shared package. Null until someone classifies the ticket.
-  category       String?
-  subcategory    String              @default("")
-  priority       TicketPriority      @default(medium)
-  status         TicketStatus        @default(open)
+  category         String?
+  subcategory      String              @default("")
+  priority         TicketPriority      @default(medium)
+  status           TicketStatus        @default(open)
   /// TicketClassification in the shared package: what the AI found. Null until it has.
-  classification Json?
-  assigneeId     String?             @map("assignee_id") @db.Uuid
-  assignee       OrganizationMember? @relation("assignee", fields: [organizationId, assigneeId], references: [organizationId, id], onDelete: Restrict)
-  teamId         String?             @map("team_id") @db.Uuid
-  team           Team?               @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict)
+  classification   Json?
+  assigneeId       String?             @map("assignee_id") @db.Uuid
+  assignee         OrganizationMember? @relation("assignee", fields: [organizationId, assigneeId], references: [organizationId, id], onDelete: Restrict)
+  teamId           String?             @map("team_id") @db.Uuid
+  team             Team?               @relation(fields: [organizationId, teamId], references: [organizationId, id], onDelete: Restrict)
   /// Null when the customer opened it in the chat.
-  createdById    String?             @map("created_by_id") @db.Uuid
-  createdBy      OrganizationMember? @relation("creator", fields: [organizationId, createdById], references: [organizationId, id])
-  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz
-  resolvedAt     DateTime?           @map("resolved_at") @db.Timestamptz
-  deletedAt      DateTime?           @map("deleted_at") @db.Timestamptz
-  comments       TicketComment[]
-  activities     TicketActivity[]
-  assignments    TicketAssignment[]
-  conversation   Conversation?
-  notifications  Notification[]
+  createdById      String?             @map("created_by_id") @db.Uuid
+  createdBy        OrganizationMember? @relation("creator", fields: [organizationId, createdById], references: [organizationId, id])
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  resolvedAt       DateTime?           @map("resolved_at") @db.Timestamptz
+  deletedAt        DateTime?           @map("deleted_at") @db.Timestamptz
+  /// The first answer of a person. Finishing the ticket counts as one.
+  firstResponseAt  DateTime?           @map("first_response_at") @db.Timestamptz
+  /// Null when the ticket has no deadlines.
+  responseDueAt    DateTime?           @map("response_due_at") @db.Timestamptz
+  /// Minutes of working time.
+  resolutionTarget Int?                @map("resolution_target")
+  /// Null while the clock is paused.
+  resolutionDueAt  DateTime?           @map("resolution_due_at") @db.Timestamptz
+  /// Seconds of working time until clockSince.
+  clockUsed        Int                 @default(0) @map("clock_used")
+  /// Null while the clock stands still.
+  clockSince       DateTime?           @map("clock_since") @db.Timestamptz
+  /// The earliest deadline that is still to be met.
+  dueAt            DateTime?           @map("due_at") @db.Timestamptz
+  /// When to look at the deadlines again. Has a partial index, written by hand in the migration.
+  slaCheckAt       DateTime?           @map("sla_check_at") @db.Timestamptz
+  comments         TicketComment[]
+  activities       TicketActivity[]
+  assignments      TicketAssignment[]
+  conversation     Conversation?
+  notifications    Notification[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, number])
@@ -266,6 +284,7 @@ model Ticket {
   @@index([organizationId, assigneeId, status])
   @@index([organizationId, teamId, status])
   @@index([organizationId, customerId])
+  @@index([organizationId, dueAt])
   @@map("tickets")
 }
 

@@ -4,6 +4,7 @@ import { PrismaService, type Tx } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { Actor } from '../access/access.js';
 import { Live } from '../live/live.js';
+import { recordResponse } from '../sla/clock.js';
 import { messagesInOrder, toChatMessage } from './chat-message.js';
 
 const summary = {
@@ -117,6 +118,10 @@ export class ConversationsService {
         // Otherwise the customer would hear from the AI and from a person at once.
         throw new ConflictException({ code: 'NOT_JOINED', message: 'Join this chat first' });
       }
+      const { ticketId } = await tx.conversation.findUniqueOrThrow({
+        where: { id, organizationId },
+      });
+      if (ticketId) await recordResponse(tx, organizationId, ticketId, now);
       await tx.chatMessage.create({
         data: {
           organizationId,

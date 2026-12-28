@@ -8,6 +8,7 @@ export * from './customers.js';
 export * from './knowledge.js';
 export * from './notifications.js';
 export * from './organizations.js';
+export * from './sla.js';
 export * from './tickets.js';
 
 /** Every failed API call returns this body. Successful calls return `{ data }`. */
