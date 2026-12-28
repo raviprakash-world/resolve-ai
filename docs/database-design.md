@@ -78,3 +78,7 @@ security. Measured with 100,000 tickets in one organization: lists 40–60 ms, t
 per query. Full-text search is worth adding above that size.
 
 Vectors have no index on purpose, see decision 22 in [architecture.md](architecture.md).
+
+Analytics, measured with 100,000 tickets and 40,000 chats in one organization, over a year: 0.1 to 0.3 s for each
+query. They read all tickets of the organization, so the time grows with that number. Prepared numbers per day
+would be the next step, at about a million tickets.

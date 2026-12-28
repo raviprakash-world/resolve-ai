@@ -45,7 +45,7 @@ export const DEFAULT_SLA_POLICY: SlaPolicy = {
   hours: null,
 };
 
-function isTimeZone(timeZone: string) {
+export function isTimeZone(timeZone: string) {
   try {
     new Intl.DateTimeFormat('en', { timeZone });
     return true;

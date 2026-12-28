@@ -46,7 +46,6 @@ const router = createBrowserRouter([
   {
     element: <AppShell />,
     children: [
-      // The overview dashboard takes this place in Phase 6.
       { path: '/', element: <Navigate to="/tickets" replace /> },
       { path: '/tickets', element: <TicketsPage /> },
       { path: '/tickets/:id', element: <TicketPage /> },
@@ -58,6 +57,13 @@ const router = createBrowserRouter([
       { path: '/knowledge', element: <KnowledgePage /> },
       { path: '/team', element: <MembersPage /> },
       { path: '/team/groups', element: <TeamsPage /> },
+      {
+        path: '/analytics',
+        // Loaded apart: the charts are large, and most pages do not need them.
+        lazy: async () => ({
+          Component: (await import('@/features/analytics/analytics-page')).AnalyticsPage,
+        }),
+      },
       { path: '/settings', element: <SettingsPage /> },
       { path: '/profile', element: <ProfilePage /> },
     ],

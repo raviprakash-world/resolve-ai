@@ -25,8 +25,8 @@ export function addWorkingSeconds(hours: WorkingHours | null, from: Date, second
   throw new Error('Unreachable: openings never end');
 }
 
-/** Start and end of each working day, from the day of `from` on. */
-function* openings({ timeZone, days, from: opens, to: closes }: WorkingHours, from: Date) {
+/** Translates between moments and what a clock on the wall shows in a time zone. */
+export function wallClock(timeZone: string) {
   const format = new Intl.DateTimeFormat('en', {
     timeZone,
     hourCycle: 'h23',
@@ -50,6 +50,12 @@ function* openings({ timeZone, days, from: opens, to: closes }: WorkingHours, fr
     const guess = shown - (wall(shown) - shown);
     return shown - (wall(guess) - guess);
   };
+  return { wall, moment };
+}
+
+/** Start and end of each working day, from the day of `from` on. */
+function* openings({ timeZone, days, from: opens, to: closes }: WorkingHours, from: Date) {
+  const { wall, moment } = wallClock(timeZone);
   const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
   const first = new Date(wall(+from)).setUTCHours(0, 0, 0, 0);

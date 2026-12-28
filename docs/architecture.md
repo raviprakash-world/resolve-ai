@@ -143,6 +143,15 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
     written in one transaction with the notifications. The price: a ticket that is late, solved, opened
     again and late again is not escalated a second time. There is no table for SLA events.
 
+42. **Analytics are counted live** from tickets and chats, so they always agree with the lists. No table of
+    prepared numbers, and no job that can fall behind. Measured speed is in [database-design.md](database-design.md).
+43. **Days begin in the time zone of the viewer, and the API computes the borders**, not PostgreSQL: its image
+    does not know old names such as Asia/Calcutta, which browsers still send.
+44. **A deadline counts when it is met, or when it passes.** Counting only solved tickets would hide the worst
+    ones: those that nobody has solved.
+45. **Everyone in the team sees the totals; only admins and managers see the numbers of each person**
+    (`analytics:agents`).
+
 ## Adding a tenant table
 
 1. Add `organization_id`, and foreign keys that include it.

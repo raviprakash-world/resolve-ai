@@ -3,6 +3,7 @@ import { LoggerModule } from './common/logger.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { AccessModule } from './modules/access/access.module.js';
+import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ChatModule } from './modules/chat/chat.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
@@ -32,6 +33,7 @@ import { TicketsModule } from './modules/tickets/tickets.module.js';
     SlaModule,
     KnowledgeModule,
     ChatModule,
+    AnalyticsModule,
   ],
 })
 export class AppModule {}

@@ -87,6 +87,8 @@ describe('tenant isolation', () => {
   });
 
   it('does not list anything from another organization', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const thisYear = `from=${today}&to=${today}&timeZone=UTC`;
     for (const path of [
       '/members',
       '/teams',
@@ -99,6 +101,7 @@ describe('tenant isolation', () => {
       `/tickets/assignees?teamId=${their.teamId}`,
       '/conversations?filter=all',
       '/notifications',
+      `/analytics/agents?${thisYear}`,
       '/knowledge/documents',
       '/knowledge/search?question=secret words',
     ]) {

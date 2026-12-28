@@ -19,3 +19,20 @@ export function formatDistance(iso: string, now: number) {
   if (Math.abs(minutes) < 60 * 48) return relative.format(Math.round(minutes / 60), 'hour');
   return relative.format(Math.round(minutes / 60 / 24), 'day');
 }
+
+const dayOnly = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+/** A date without a time, such as "2026-12-28", which is the same day everywhere. */
+export const formatDay = (date: string) => dayOnly.format(new Date(date));
+
+/** That many days ago, as "2026-12-28", where the viewer is. */
+export function localDay(daysAgo: number) {
+  const now = new Date();
+  // Swedish dates look like that.
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo).toLocaleDateString(
+    'sv-SE',
+  );
+}

@@ -25,6 +25,9 @@
   --border: oklch(0.905 0.008 170);
   --input: var(--border);
   --ring: oklch(0.6 0.08 172);
+  /* Checked for colour blindness and contrast, in this order. */
+  --chart-1: #00866e;
+  --chart-2: #f47230;
 }
 
 .dark {
@@ -43,6 +46,8 @@
   --warning: oklch(0.8 0.12 75);
   --border: oklch(0.31 0.011 175);
   --ring: oklch(0.6 0.07 172);
+  --chart-1: #00a888;
+  --chart-2: #e76624;
 }
 
 @theme inline {
@@ -70,6 +75,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
 }
 
 @layer base {

@@ -59,6 +59,18 @@ test('customer, ticket, assignment, note, reply by email, resolve', async ({ bro
     await expect(page.getByText(/Due in (29|30) minutes/)).toBeVisible();
   });
 
+  await test.step('see it in the analytics', async () => {
+    const ticket = page.url();
+    await page.getByRole('link', { name: 'Analytics' }).click();
+    const people = page.getByRole('region', { name: 'People' });
+    await expect(people.getByRole('row', { name: /^Tia Lead/ })).toBeVisible();
+    const kinds = page.getByRole('list', { name: 'By priority' });
+    await expect(kinds.getByRole('listitem').filter({ hasText: 'High' })).toHaveText('High1');
+    const chart = page.getByRole('region', { name: 'New and solved tickets' });
+    await expect(chart.locator('path.recharts-line-curve')).toHaveCount(2);
+    await page.goto(ticket);
+  });
+
   await test.step('assign it automatically and classify it', async () => {
     await page.getByRole('button', { name: 'Assign', exact: true }).click();
     await page.getByRole('dialog').getByLabel('Team').selectOption({ label: 'Billing' });

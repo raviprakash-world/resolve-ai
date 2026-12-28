@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import {
   Bell,
   BookOpen,
+  ChartLine,
   ChevronsUpDown,
   Contact,
   MessagesSquare,
@@ -69,6 +70,7 @@ const NAVIGATION: { to: string; label: string; icon: typeof Users; permission: P
   { to: '/notifications', label: 'Notifications', icon: Bell, permission: 'tickets:read' },
   { to: '/customers', label: 'Customers', icon: Contact, permission: 'customers:read' },
   { to: '/knowledge', label: 'Knowledge', icon: BookOpen, permission: 'knowledge:read' },
+  { to: '/analytics', label: 'Analytics', icon: ChartLine, permission: 'tickets:read' },
   { to: '/team', label: 'Team', icon: Users, permission: 'members:read' },
   { to: '/settings', label: 'Settings', icon: Settings, permission: 'organization:update' },
 ];

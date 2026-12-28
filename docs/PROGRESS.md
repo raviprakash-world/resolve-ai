@@ -9,7 +9,7 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 | 3 Customers and tickets | **Done**, 2026-12-22 |
 | 4 AI and RAG | **Done**, 2026-12-23 |
 | 5 Agent workspace and real time | **Done**, 2026-12-28 |
-| 6 SLA and analytics | SLA and escalation done, analytics open |
+| 6 SLA and analytics | **Done**, 2026-12-28 |
 | 7 Production readiness | CI done early, 2026-12-22 |
 
 ## Phase 2: verified
@@ -90,16 +90,25 @@ Left out of the knowledge base:
 - [x] Availability: each member is available, away or offline. Visitors see whether someone is there, and
       automatic assignment passes over people who are away.
 
-## Phase 6: in progress
+## Phase 6: verified
 
 - [x] Deadlines for the first response and the solution, by priority. Admins set the targets, the working hours
       and the time zone. The time for the solution stands still while a ticket waits for the customer.
 - [x] A warning after 75% of the time, and an escalation to managers and admins when a deadline is missed.
       Both are in the ticket's history, and come once.
 - [x] Ticket list: late now, missed a deadline, next deadline first.
-- [ ] Analytics, with the share of tickets in time
+- [x] Analytics for any period up to a year: new, solved, open and pending tickets, average times, deadlines met,
+      chats solved by the AI, ratings of its answers, and what each person did
 
-Next: analytics.
+Next: Phase 7 (production readiness).
+
+Left out of the analytics:
+
+- **How satisfied customers are after a ticket.** Nobody asks them yet. Only ratings of AI answers exist.
+- **Whether the AI really solved a chat.** One without a ticket, a person or an open question counts as solved,
+  also if the customer just gave up.
+- **An overview page.** The app opens with the ticket list, and the numbers are on the Analytics page.
+- **Export**, and filters by team or customer.
 
 Left out of the deadlines:
 
