@@ -2,10 +2,24 @@
 
 For one Linux server with Docker. Caddy gets the HTTPS certificate by itself, and only ports 80 and 443 are open.
 
-You need: a server with at least 4 GB of memory, Docker with Compose 2.24 or newer, a domain that points to
-the server, an account at a mail provider (SMTP), and a Gemini API key for the AI features.
+## Before you start
+
+1. **Server:** Ubuntu 24.04, 2 CPUs or more, 4 GB of memory and 40 GB of disk. In the provider's firewall, open ports 22, 80
+   and 443.
+2. **Domain:** an A record that points to the server's IP address. Do this first: without it there is no certificate.
+3. **Mail:** an account at a mail provider that offers SMTP. Add the SPF and DKIM records that it shows you, or
+   mail lands in spam.
+4. **Gemini:** an API key for the AI features. Everything else works without it.
 
 ## Install
+
+Docker, once. Then sign out of the server and in again, so that the new group counts:
+
+```bash
+sudo apt-get update && sudo apt-get install -y git docker.io docker-compose-v2 docker-buildx && sudo usermod -aG docker "$USER"
+```
+
+The app:
 
 ```bash
 git clone https://github.com/raviprakash-world/resolve-ai.git && cd resolve-ai && ./scripts/init-env.sh
@@ -25,9 +39,28 @@ Then edit `.env`:
 docker compose up -d --build --wait
 ```
 
-Compose refuses to start when a required value is missing. Open the domain, and create your account.
-Then watch `https://<domain>/api/health/ready` with an uptime service: it answers 503 when the database or Redis is
-down, and `"degraded"` when only the AI is.
+The first start takes some minutes. Compose refuses to start when a required value is missing.
+
+## Check it
+
+Mail, with your own address at the end:
+
+```bash
+docker compose exec api node --input-type=module -e "import { createTransport } from 'nodemailer'; const { SMTP_URL, MAIL_FROM } = process.env; await createTransport(SMTP_URL).sendMail({ from: MAIL_FROM, to: process.argv[1], subject: 'ResolveAI test', text: 'Mail works.' }); console.log('Accepted by the mail server')" you@example.com
+```
+
+Then open the domain, create your account and your organization, upload a document, turn the chat on and ask it
+something. Watch `https://<domain>/api/health/ready` with an uptime service: it answers 503 when the database or Redis
+is down, and `"degraded"` when only the AI is.
+
+| Problem | Look at |
+|---|---|
+| The browser shows a certificate error | `docker compose logs caddy`. Usually the domain does not point here yet, or port 80 is closed |
+| The mail test waits and then times out | Many providers block port 465 or 587 for new servers. Ask them, or try the other port (`smtp://` for 587) |
+| A service does not become healthy | `docker compose ps -a`, then `docker compose logs <service>` |
+
+**Anyone can sign up.** ResolveAI is made for many companies, so every visitor can create an organization, and its AI
+use is on your Gemini bill: up to 1,000 chat questions a day each. Set a budget limit in Google Cloud.
 
 ## Update
 
@@ -37,7 +70,13 @@ Make a backup first (below). Migrations run by themselves before the new version
 git pull && docker compose up -d --build --wait
 ```
 
-The app is away for some seconds. To go back, check out the version from before. If that version does not work with
+Old images and build files stay on the disk. Remove those of the last versions now and then:
+
+```bash
+docker image prune -f && docker builder prune -f --filter until=168h
+```
+
+The app is away for some seconds during an update. To go back, check out the version from before. If that version does not work with
 the newer database, restore the backup as well.
 
 ## Backups
