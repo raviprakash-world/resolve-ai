@@ -61,6 +61,8 @@ jobs:
       - run: pnpm --filter @resolveai/shared build
       - run: pnpm test:integration
       - run: pnpm --filter @resolveai/e2e exec playwright install --with-deps chromium
+      # The browser test then runs on a restored database.
+      - run: ./scripts/restore.sh "$(./scripts/backup.sh)"
       - run: pnpm test:e2e
       - if: failure()
         run: docker compose ps -a; docker compose logs --tail 200

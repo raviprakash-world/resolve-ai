@@ -7,6 +7,8 @@ import { type Job, Queue, UnrecoverableError, Worker } from 'bullmq';
 import type { RedisService } from '../database/redis.service.js';
 import { AiError } from '../modules/ai/ai.client.js';
 
+export const QUEUES = ['documents', 'tickets', 'notifications', 'sla', 'cleanup'] as const;
+
 /**
  * Work in the background, with retries. A job can run twice or late, so `run` must be harmless when
  * repeated. Jobs carry IDs, not customer data: they are logged.
@@ -24,7 +26,7 @@ export abstract class JobQueue<T extends object>
   repeatEvery?: number;
 
   constructor(
-    private readonly name: string,
+    private readonly name: (typeof QUEUES)[number],
     private readonly redisUrl: string,
     private readonly redis: RedisService,
   ) {

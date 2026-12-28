@@ -9,4 +9,5 @@
 **/.*_cache
 .git
 docs
+backups
 e2e

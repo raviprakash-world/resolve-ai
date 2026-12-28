@@ -1,0 +1,32 @@
+# Real use on one server: HTTPS, real mail, and nothing but ports 80 and 443 open.
+# Turn it on in .env, see docs/deployment.md.
+services:
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?the address of the app without https, such as support.example.com}
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [web]
+    networks: [edge]
+    logging: { driver: json-file, options: { max-size: 10m, max-file: '5' } }
+
+  web:
+    ports: !reset []
+
+  api:
+    environment:
+      WEB_URL: https://${DOMAIN}
+      TRUST_PROXY_HOPS: 2 # Caddy and nginx
+      SMTP_URL: ${STACK_SMTP_URL:?the mail server, such as smtps://user:password@smtp.example.com}
+      MAIL_FROM: ${MAIL_FROM:?the sender, such as Support <support@example.com>}
+
+  # Would show every email to anyone on the server.
+  mailpit:
+    profiles: !override [never-in-production]
+
+volumes:
+  caddy-data: # the certificates

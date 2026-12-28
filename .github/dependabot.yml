@@ -1,0 +1,15 @@
+# Images are pinned by digest, so security fixes of the base images arrive only through these updates.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories: [/apps/api, /apps/web, /services/ai-service]
+    schedule: { interval: weekly }
+    groups: { images: { patterns: ['*'] } }
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+    groups: { images: { patterns: ['*'] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups: { actions: { patterns: ['*'] } }

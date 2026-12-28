@@ -10,7 +10,7 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 | 4 AI and RAG | **Done**, 2026-12-23 |
 | 5 Agent workspace and real time | **Done**, 2026-12-28 |
 | 6 SLA and analytics | **Done**, 2026-12-28 |
-| 7 Production readiness | CI done early, 2026-12-22 |
+| 7 Production readiness | **Done**, 2026-12-28 |
 
 ## Phase 2: verified
 
@@ -100,7 +100,23 @@ Left out of the knowledge base:
 - [x] Analytics for any period up to a year: new, solved, open and pending tickets, average times, deadlines met,
       chats solved by the AI, ratings of its answers, and what each person did
 
-Next: Phase 7 (production readiness).
+## Phase 7: verified
+
+- [x] Security audit: access rules, tenant isolation, sessions, uploads, headers, logs, dependencies, git history. Fixed: two
+      packages with known vulnerabilities in the API image, and more rights than needed in the containers
+- [x] Production setup with HTTPS, limits for memory and logs, and pinned images
+- [x] Backup and restore, tested in CI on every push
+- [x] Failed jobs can be listed and started again. Old notifications and expired sessions are deleted
+- [x] Load test, a smaller first download (245 to 212 KB), a smaller API image (788 to 482 MB)
+- [x] Weekly check for known vulnerabilities, weekly updates of the base images
+- [x] Documentation: README, deployment, AI, API
+
+Left out of the production setup:
+
+- **Deploying by itself**, monitoring and alerts. Both depend on where it will run.
+- **A page for the audit log.** It is written, and can be read only in the database.
+- **Deleting old chats and tickets.** Each company needs its own rule.
+- **An independent penetration test.** Get one before storing sensitive data.
 
 Left out of the analytics:
 
@@ -126,7 +142,6 @@ Left out of the availability:
 Left out of the notifications:
 
 - **Assigning a ticket only to a team** tells nobody. Everyone has already heard of the new ticket.
-- **Deleting old notifications.** Add a cleanup job with the other scheduled jobs in Phase 6.
 - **Other organizations.** Someone who works in several sees only the notifications of the open one, and
   gets emails from all.
 
@@ -144,11 +159,8 @@ Left out of the suggested replies:
 ## Known issues
 
 - Files are stored in PostgreSQL, at most 200 per organization. Use object storage for more.
-- The API image is about 760 MB: pnpm installs the Prisma CLI as an optional peer of
-  `@prisma/client`. It also brings `mysql2` and `effect`, which `pnpm audit` reports. The API does not use them. Fix
-  in Phase 7.
 - Account emails are sent without a queue: a failed one is logged, and the person must ask again (decision 37).
 - `pg` warns that Prisma sends queries of one transaction at the same time. It works with `pg` 8; check
   Prisma's release notes before moving to `pg` 9.
 - A ticket loads its whole timeline at once. Add paging if tickets grow to thousands of entries.
-- Images use floating minor tags such as `redis:8-alpine`. Pin digests in Phase 7.
+- Six moderate advisories remain in the test tools (Jest). None of them is in an image.

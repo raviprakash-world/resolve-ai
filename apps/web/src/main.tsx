@@ -1,74 +1,138 @@
 import './lib/zod-config';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { StrictMode } from 'react';
+import { type ComponentType, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { Toaster } from 'sonner';
-import { InvitationPage } from '@/features/auth/invitation-page';
-import { LoginPage } from '@/features/auth/login-page';
-import { ForgotPasswordPage, RegisterPage } from '@/features/auth/request-link-pages';
-import { SetPasswordPage } from '@/features/auth/set-password-page';
-import { ConversationPage } from '@/features/conversations/conversation-page';
-import { ConversationsPage } from '@/features/conversations/conversations-page';
-import { CustomerPage } from '@/features/customers/customer-page';
-import { CustomersPage } from '@/features/customers/customers-page';
-import { KnowledgePage } from '@/features/knowledge/knowledge-page';
-import { NotificationsPage } from '@/features/notifications/notifications-page';
-import { CreateOrganizationPage } from '@/features/settings/create-organization-page';
-import { ProfilePage } from '@/features/settings/profile-page';
-import { SettingsPage } from '@/features/settings/settings-page';
-import { SystemStatusPage } from '@/features/system-status/system-status-page';
-import { MembersPage } from '@/features/team/members-page';
-import { TeamsPage } from '@/features/team/teams-page';
-import { TicketPage } from '@/features/tickets/ticket-page';
-import { TicketsPage } from '@/features/tickets/tickets-page';
 import { AppShell } from '@/layouts/app-shell';
 import { queryClient } from '@/lib/query-client';
+import { CrashPage } from '@/pages/crash-page';
 import { NotFoundPage } from '@/pages/not-found-page';
 import { followTheme, usePreferences } from '@/stores/preferences';
 import './index.css';
 
 followTheme();
 
+// After an update the files of the old version are gone, and an open page cannot load the next one.
+window.addEventListener('vite:preloadError', () => {
+  const last = Number(sessionStorage.getItem('reloadedAt'));
+  if (Date.now() - last < 60_000) return; // it did not help
+  sessionStorage.setItem('reloadedAt', String(Date.now()));
+  location.reload();
+});
+
+/** Each page is its own file, loaded when it is opened. */
+const page =
+  <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
+  async () => ({ Component: (await load())[name] });
+
 const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
-  { path: '/register', element: <RegisterPage /> },
-  { path: '/forgot-password', element: <ForgotPasswordPage /> },
-  { path: '/set-password', element: <SetPasswordPage /> },
-  { path: '/invitation', element: <InvitationPage /> },
-  { path: '/new-organization', element: <CreateOrganizationPage /> },
   {
-    path: '/chat/:organizationId',
-    // Loaded apart: visitors do not need the app, and the team does not need the chat.
-    lazy: async () => ({ Component: (await import('@/features/chat/chat-page')).ChatPage }),
-  },
-  { path: '/status', element: <SystemStatusPage /> },
-  {
-    element: <AppShell />,
+    errorElement: <CrashPage />,
+    hydrateFallbackElement: <p className="p-6 text-muted-foreground">Loading…</p>,
     children: [
-      { path: '/', element: <Navigate to="/tickets" replace /> },
-      { path: '/tickets', element: <TicketsPage /> },
-      { path: '/tickets/:id', element: <TicketPage /> },
-      { path: '/chats', element: <ConversationsPage /> },
-      { path: '/chats/:id', element: <ConversationPage /> },
-      { path: '/notifications', element: <NotificationsPage /> },
-      { path: '/customers', element: <CustomersPage /> },
-      { path: '/customers/:id', element: <CustomerPage /> },
-      { path: '/knowledge', element: <KnowledgePage /> },
-      { path: '/team', element: <MembersPage /> },
-      { path: '/team/groups', element: <TeamsPage /> },
+      { path: '/login', lazy: page(() => import('@/features/auth/login-page'), 'LoginPage') },
       {
-        path: '/analytics',
-        // Loaded apart: the charts are large, and most pages do not need them.
-        lazy: async () => ({
-          Component: (await import('@/features/analytics/analytics-page')).AnalyticsPage,
-        }),
+        path: '/register',
+        lazy: page(() => import('@/features/auth/request-link-pages'), 'RegisterPage'),
       },
-      { path: '/settings', element: <SettingsPage /> },
-      { path: '/profile', element: <ProfilePage /> },
+      {
+        path: '/forgot-password',
+        lazy: page(() => import('@/features/auth/request-link-pages'), 'ForgotPasswordPage'),
+      },
+      {
+        path: '/set-password',
+        lazy: page(() => import('@/features/auth/set-password-page'), 'SetPasswordPage'),
+      },
+      {
+        path: '/invitation',
+        lazy: page(() => import('@/features/auth/invitation-page'), 'InvitationPage'),
+      },
+      {
+        path: '/new-organization',
+        lazy: page(
+          () => import('@/features/settings/create-organization-page'),
+          'CreateOrganizationPage',
+        ),
+      },
+      {
+        path: '/chat/:organizationId',
+        lazy: page(() => import('@/features/chat/chat-page'), 'ChatPage'),
+      },
+      {
+        path: '/status',
+        lazy: page(() => import('@/features/system-status/system-status-page'), 'SystemStatusPage'),
+      },
+      {
+        element: <AppShell />,
+        children: [
+          { path: '/', element: <Navigate to="/tickets" replace /> },
+          {
+            path: '/tickets',
+            lazy: page(() => import('@/features/tickets/tickets-page'), 'TicketsPage'),
+          },
+          {
+            path: '/tickets/:id',
+            lazy: page(() => import('@/features/tickets/ticket-page'), 'TicketPage'),
+          },
+          {
+            path: '/chats',
+            lazy: page(
+              () => import('@/features/conversations/conversations-page'),
+              'ConversationsPage',
+            ),
+          },
+          {
+            path: '/chats/:id',
+            lazy: page(
+              () => import('@/features/conversations/conversation-page'),
+              'ConversationPage',
+            ),
+          },
+          {
+            path: '/notifications',
+            lazy: page(
+              () => import('@/features/notifications/notifications-page'),
+              'NotificationsPage',
+            ),
+          },
+          {
+            path: '/customers',
+            lazy: page(() => import('@/features/customers/customers-page'), 'CustomersPage'),
+          },
+          {
+            path: '/customers/:id',
+            lazy: page(() => import('@/features/customers/customer-page'), 'CustomerPage'),
+          },
+          {
+            path: '/knowledge',
+            lazy: page(() => import('@/features/knowledge/knowledge-page'), 'KnowledgePage'),
+          },
+          {
+            path: '/team',
+            lazy: page(() => import('@/features/team/members-page'), 'MembersPage'),
+          },
+          {
+            path: '/team/groups',
+            lazy: page(() => import('@/features/team/teams-page'), 'TeamsPage'),
+          },
+          {
+            path: '/analytics',
+            lazy: page(() => import('@/features/analytics/analytics-page'), 'AnalyticsPage'),
+          },
+          {
+            path: '/settings',
+            lazy: page(() => import('@/features/settings/settings-page'), 'SettingsPage'),
+          },
+          {
+            path: '/profile',
+            lazy: page(() => import('@/features/settings/profile-page'), 'ProfilePage'),
+          },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
-  { path: '*', element: <NotFoundPage /> },
 ]);
 
 function App() {

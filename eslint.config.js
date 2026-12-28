@@ -10,6 +10,7 @@ export default tseslint.config(
       '**/coverage',
       '**/.venv',
       '**/*.config.{js,ts}',
+      '.pnpmfile.cjs',
       '**/global-setup.js',
     ],
   },

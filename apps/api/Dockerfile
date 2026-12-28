@@ -1,8 +1,8 @@
 # Build from the repository root: docker build -f apps/api/Dockerfile .
-FROM node:22-alpine AS build
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 WORKDIR /repo
 RUN corepack enable
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs tsconfig.base.json ./
 COPY apps/api/package.json apps/api/
 COPY packages/shared/package.json packages/shared/
 RUN pnpm install --frozen-lockfile --filter "@resolveai/api..."
@@ -17,7 +17,7 @@ WORKDIR /repo/apps/api
 USER node
 CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
 
-FROM node:22-alpine AS runtime
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /out ./

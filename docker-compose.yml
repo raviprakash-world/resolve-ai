@@ -2,10 +2,24 @@
 # For local development add docker-compose.dev.yml (see README).
 name: resolveai
 
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: '5' }
+
+# Our own code: whoever breaks in finds nothing to write to, and no rights to gain.
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  logging: *logging
+
 services:
   postgres:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: resolveai
       POSTGRES_USER: resolveai_owner
@@ -23,8 +37,9 @@ services:
     networks: [data]
 
   redis:
-    image: redis:8-alpine
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     restart: unless-stopped
+    logging: *logging
     # BullMQ keeps jobs here: persist them, and never evict them.
     command: redis-server --appendonly yes --maxmemory-policy noeviction --requirepass ${REDIS_PASSWORD:?run scripts/init-env.sh}
     environment:
@@ -47,8 +62,9 @@ services:
     networks: [data]
 
   ai-service:
+    <<: *hardened
     build: services/ai-service
-    restart: unless-stopped
+    mem_limit: 2560m # reads two documents at once, with up to 1 GB each
     environment:
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?run scripts/init-env.sh}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -69,8 +85,9 @@ services:
 
   api:
     build: { context: ., dockerfile: apps/api/Dockerfile, target: runtime }
-    restart: unless-stopped
+    <<: *hardened
     init: true
+    mem_limit: 1g
     environment:
       DATABASE_URL: postgresql://resolveai_app:${APP_DB_PASSWORD}@postgres:5432/resolveai
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
@@ -93,7 +110,8 @@ services:
 
   web:
     build: { context: ., dockerfile: apps/web/Dockerfile }
-    restart: unless-stopped
+    <<: *hardened
+    mem_limit: 256m
     ports: ['${WEB_PORT:-8080}:8080']
     depends_on:
       api: { condition: service_healthy }

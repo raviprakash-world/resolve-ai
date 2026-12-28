@@ -4,15 +4,16 @@
 
 ```mermaid
 flowchart LR
-  B[Browser] --> N[nginx: web app]
-  N -- "/api (later /socket.io)" --> A[NestJS API]
+  B[Browser] --> C[Caddy: HTTPS, only in production]
+  C --> N[nginx: web app]
+  N -- "/api, with WebSocket" --> A[NestJS API]
   A --> P[(PostgreSQL + pgvector)]
   A --> R[(Redis)]
   A -- internal key --> F[FastAPI AI service]
   F --> G[Gemini]
 ```
 
-Only nginx is published. PostgreSQL and Redis sit on a network with no internet access.
+Only Caddy is published in production, and only nginx elsewhere. PostgreSQL and Redis sit on a network with no internet access.
 
 ## Communication
 
@@ -152,6 +153,17 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
 45. **Everyone in the team sees the totals; only admins and managers see the numbers of each person**
     (`analytics:agents`).
 
+46. **Production is one server with Docker Compose.** `docker-compose.prod.yml` adds HTTPS and real mail; everything
+    else is the same file that CI tests. A cluster would cost more to run than this load needs.
+47. **Our containers cannot write to their disks and have no Linux capabilities.** PostgreSQL, Redis and Caddy keep what
+    their images need.
+48. **Images are pinned by digest,** so a build today and one in a month are the same. Fixes of the base images arrive as
+    weekly pull requests from Dependabot: merge them, or they never arrive.
+49. **Failed jobs are handled on the server's command line,** not in the app. They belong to all organizations, and no role
+    in the app may see across them.
+50. **Notifications are deleted after 90 days.** The database function has the age inside, so the API's role cannot delete
+    newer ones with it. Tickets, chats and the audit log are kept: how long is for each company to decide.
+
 ## Adding a tenant table
 
 1. Add `organization_id`, and foreign keys that include it.
@@ -173,6 +185,6 @@ NestJS 12 is ESM-only, so Jest runs with `--experimental-vm-modules`.
 | Question | Default |
 |---|---|
 | Where do customers chat: hosted page or embeddable widget? | Hosted page per organization; widget later |
-| Where are uploaded files stored? | Docker volume behind a storage interface; S3 before running several API instances |
+| Where are uploaded files stored? | In PostgreSQL, so they are in every backup; object storage for more than 200 per organization |
 | Which email provider? | SMTP settings; a local mail catcher in development |
 | May customer text be sent to Gemini? | Yes, on a paid tier. Check the provider's data-use terms before launch |

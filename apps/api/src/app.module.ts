@@ -6,6 +6,7 @@ import { AccessModule } from './modules/access/access.module.js';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ChatModule } from './modules/chat/chat.module.js';
+import { CleanupModule } from './modules/cleanup/cleanup.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module.js';
@@ -34,6 +35,7 @@ import { TicketsModule } from './modules/tickets/tickets.module.js';
     KnowledgeModule,
     ChatModule,
     AnalyticsModule,
+    CleanupModule,
   ],
 })
 export class AppModule {}

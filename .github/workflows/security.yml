@@ -1,0 +1,30 @@
+name: Known vulnerabilities
+
+# Apart from CI: a new advisory must not stop an unrelated change.
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  push:
+    branches: [main]
+    paths: [pnpm-lock.yaml, services/ai-service/uv.lock, .github/workflows/security.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Packages in the images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: corepack enable
+      - run: pnpm audit --prod
+      - run: pipx install 'uv==0.9.*'
+        if: always()
+      - run: |
+          uv export --frozen --no-dev --no-emit-project -q > requirements.txt
+          uvx pip-audit -r requirements.txt --disable-pip
+        if: always()
+        working-directory: services/ai-service

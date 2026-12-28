@@ -4,19 +4,42 @@
 
 Multi-tenant customer support platform with an AI assistant, a knowledge base, tickets and SLA tracking.
 
-**Status: Phase 3 of 7.** People can sign up, create organizations, invite staff, manage teams, keep
-customer records, work on tickets and search their own documents. Their customers can ask an AI assistant on a public
-chat link, and reach a person from there. The AI sorts new tickets by category and priority, and drafts replies for the team. People can join a chat and answer live. See [docs/PROGRESS.md](docs/PROGRESS.md).
+It answers customers from the company's own documents, hands over to people when it should, and helps them
+work through tickets in time.
+
+## Features
+
+- **AI assistant** on a public chat page: answers only from documents that were shared with it, shows its sources, and
+  offers a person when it does not know.
+- **Knowledge base:** PDF, Word, Markdown and text files, searched by meaning.
+- **Tickets:** assignment, notes, email replies, history, search, and AI that sorts them and drafts replies.
+- **Live chat:** people take over from the AI, with typing, presence and a waiting queue.
+- **Deadlines:** by priority, in working hours, with warnings and escalation.
+- **Analytics:** volume, times, deadlines met, work of the AI and of each person.
+- **Organizations** with roles, teams, invitations and strictly separated data.
+
+All seven planned phases are done. What was left out on purpose is in [docs/PROGRESS.md](docs/PROGRESS.md).
+
+## Technology and structure
 
 | Part | Stack |
 |---|---|
-| `apps/web` | React 19, Vite, Tailwind 4, shadcn/ui, TanStack Query |
-| `apps/api` | NestJS 12, Prisma 7, PostgreSQL 17 + pgvector, Redis 8 |
-| `services/ai-service` | Python 3.12, FastAPI |
+| `apps/web` | React 19, Vite, Tailwind 4, shadcn/ui, TanStack Query, Recharts |
+| `apps/api` | NestJS 12, Prisma 7, Socket.IO, BullMQ, PostgreSQL 17 + pgvector, Redis 8 |
+| `services/ai-service` | Python 3.12, FastAPI, Gemini |
 | `packages/shared` | Zod schemas used by both the API and the web app |
-| `e2e` | Playwright browser test |
+| `e2e` | Playwright browser tests |
+| `infrastructure`, `scripts` | Configuration of nginx, Caddy and PostgreSQL; backup and restore |
 
-Design: [architecture](docs/architecture.md), [database](docs/database-design.md).
+Browser → nginx → API → PostgreSQL, Redis and the AI service → Gemini.
+
+| Document | About |
+|---|---|
+| [Architecture](docs/architecture.md) | Diagram, communication, and every decision with its reason |
+| [Database](docs/database-design.md) | Entity diagram, rules, indexes |
+| [AI](docs/ai-architecture.md) | From an uploaded document to an answer, and what keeps it safe |
+| [API](docs/api-documentation.md) | Conventions, endpoints, Swagger |
+| [Deployment](docs/deployment.md) | HTTPS, updates, backups, failed jobs, logs |
 
 ## Run everything in Docker
 
@@ -41,10 +64,9 @@ Emails are not really sent: read them at http://localhost:8025. System status is
 printf 'JWT_SECRET=%s\nCOMPOSE_PROFILES=mailpit\nWEB_URL=http://localhost:5173\nSMTP_URL=smtp://localhost:1025\n' "$(openssl rand -hex 32)" >> .env
 ```
 
-### Before real use
+### Real use
 
-In `.env`: set `STACK_WEB_URL` to the public https address, `STACK_SMTP_URL` and `MAIL_FROM` to your
-mail provider, `TRUST_PROXY_HOPS` to the number of proxies, and remove `COMPOSE_PROFILES=mailpit`.
+Follow [docs/deployment.md](docs/deployment.md). The commands above are for trying it out: no HTTPS, and no real mail.
 
 ## Develop with hot reload
 
@@ -88,7 +110,7 @@ cd services/ai-service && uv run ruff check . && uv run ruff format --check . &&
 ```
 
 With the development services running, test the API against real PostgreSQL and Redis. This uses its
-own database, `resolveai_test`, and rebuilds it on every run:
+own database, `resolveai_test`, and rebuilds it on every run. New migrations go in `apps/api/prisma/migrations`:
 
 ```bash
 pnpm test:integration
@@ -100,7 +122,8 @@ With the full Docker stack running, test it in a browser:
 pnpm --filter @resolveai/e2e exec playwright install chromium && pnpm test:e2e
 ```
 
-GitHub runs all of these checks on every push (`.github/workflows/ci.yml`).
+GitHub runs all of these checks on every push (`.github/workflows/ci.yml`), and looks for known vulnerabilities in the
+packages every week (`security.yml`).
 
 ## Configuration
 
@@ -117,4 +140,5 @@ when one is missing; the error names the variable, never its value.
 | "Too many attempts" | Wait 15 minutes, or in development run `docker compose exec redis redis-cli flushdb` |
 | `password authentication failed` | `.env` changed after the database volume was created. `docker compose down -v` resets it and **deletes all data** |
 | AI service shows "Down" | See `docker compose logs ai-service api`. A 401 means the internal keys differ |
+| Something in the background did not happen | See "Failed jobs" in [docs/deployment.md](docs/deployment.md) |
 | Port 8080 is taken | Set `WEB_PORT` in `.env` |

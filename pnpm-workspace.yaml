@@ -6,3 +6,7 @@ onlyBuiltDependencies:
   - '@prisma/engines'
   - prisma
   - esbuild
+overrides:
+  # Fixed versions for what the Prisma CLI brings along. Remove them when it asks for these itself.
+  effect: '>=3.22.1 <4'
+  mysql2: '>=3.25.0 <4'

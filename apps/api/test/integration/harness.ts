@@ -20,6 +20,7 @@ import {
   type AnswerRequest,
   type SuggestionRequest,
 } from '../../src/modules/ai/ai.client.js';
+import { Cleaner } from '../../src/modules/cleanup/cleaner.js';
 import { DocumentIndexer } from '../../src/modules/knowledge/document-indexer.js';
 import { MailService } from '../../src/modules/mail/mail.service.js';
 import { Notifier } from '../../src/modules/notifications/notifier.js';
@@ -46,8 +47,9 @@ export async function startApp() {
     .compile();
   const app = module.createNestApplication<NestExpressApplication>();
   configureApp(app);
-  // Test files share the database, so the test of the deadlines runs this job itself.
+  // Test files share the database, so the tests of these jobs run them themselves.
   app.get(SlaMonitor).repeatEvery = undefined;
+  app.get(Cleaner).repeatEvery = undefined;
   await app.init();
   return new TestApp(app);
 }
