@@ -28,6 +28,7 @@ import { PrismaService, type Tx } from '../../database/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { Actor } from '../access/access.js';
 import { messagesInOrder, toChatMessage } from '../chat/chat-message.js';
+import { Live } from '../live/live.js';
 import { MailService } from '../mail/mail.service.js';
 import { Notifier } from '../notifications/notifier.js';
 import { audit } from '../organizations/audit.js';
@@ -57,6 +58,7 @@ export class TicketsService {
     private readonly mail: MailService,
     private readonly classifier: TicketClassifier,
     private readonly notifier: Notifier,
+    private readonly live: Live,
   ) {}
 
   list({ organizationId, memberId }: Actor, query: ListTickets): Promise<Page<TicketSummary>> {
@@ -262,10 +264,14 @@ export class TicketsService {
     await this.notifier.deliver(organizationId, news);
   }
 
-  assignees({ organizationId }: Actor, query: ListAssignees): Promise<Assignee[]> {
-    return this.prisma.scoped('organization', organizationId, (tx) =>
+  async assignees({ organizationId }: Actor, query: ListAssignees): Promise<Assignee[]> {
+    const people = await this.prisma.scoped('organization', organizationId, (tx) =>
       candidates(tx, organizationId, query, 20),
     );
+    return people.map(({ isAway, ...person }) => ({
+      ...person,
+      availability: this.live.availability({ id: person.id, isAway }),
+    }));
   }
 
   async reply(actor: Actor, id: string, { body, isInternal }: Reply) {
@@ -349,7 +355,7 @@ export class TicketsService {
   }
 }
 
-/** Active members, least busy first. Among equals, whoever has waited longest for a ticket. */
+/** Active members, those who are away last, then least busy first. Among equals, whoever has waited longest for a ticket. */
 function candidates(
   tx: Tx,
   organizationId: string,
@@ -360,15 +366,15 @@ function candidates(
     ? Prisma.sql`AND EXISTS (SELECT 1 FROM team_members tm WHERE tm.member_id = m.id
         AND tm.organization_id = m.organization_id AND tm.team_id = ${teamId}::uuid)`
     : Prisma.empty;
-  return tx.$queryRaw<Assignee[]>`
-    SELECT m.id, u.name,
+  return tx.$queryRaw<(Omit<Assignee, 'availability'> & { isAway: boolean })[]>`
+    SELECT m.id, u.name, m.is_away AS "isAway",
       (SELECT count(*)::int FROM tickets t
         WHERE t.organization_id = m.organization_id AND t.assignee_id = m.id
         AND t.deleted_at IS NULL AND t.status NOT IN ('resolved', 'closed')) AS "activeTickets"
     FROM organization_members m JOIN users u ON u.id = m.user_id
     WHERE m.organization_id = ${organizationId}::uuid AND m.is_active
       AND strpos(lower(u.name), lower(${search})) > 0 ${inTeam}
-    ORDER BY "activeTickets",
+    ORDER BY m.is_away, "activeTickets",
       (SELECT max(a.created_at) FROM ticket_assignments a
         WHERE a.organization_id = m.organization_id AND a.assignee_id = m.id) NULLS FIRST,
       u.name, m.id

@@ -37,6 +37,7 @@ export interface Membership {
   organization: { id: string; name: string; chatEnabled: boolean };
   role: Role;
   permissions: Permission[];
+  isAway: boolean;
 }
 
 export interface Me {

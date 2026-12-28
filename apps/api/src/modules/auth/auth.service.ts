@@ -116,6 +116,7 @@ export class AuthService {
           name: m.organization.name,
           chatEnabled: m.organization.chatEnabled,
         },
+        isAway: m.isAway,
         role: m.roleKey as Role,
         permissions: m.role.permissions.map((p) => p.key as Permission),
       })),

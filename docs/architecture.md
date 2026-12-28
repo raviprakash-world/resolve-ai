@@ -128,6 +128,10 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
 37. **Account emails stay out of the queue.** Jobs are stored in Redis, which would then hold working links for
     signing in; the database keeps only their hashes. A failed one is logged, and the person asks again.
 
+38. **Available means: the app is open, and the member has not chosen "Away".** Only the choice is stored; who is
+    connected is read from the live connections. Visitors learn only yes or no. Automatic assignment puts
+    members who are away last, but ignores who is connected: a ticket can wait until the morning.
+
 ## Adding a tenant table
 
 1. Add `organization_id`, and foreign keys that include it.

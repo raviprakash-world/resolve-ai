@@ -37,10 +37,17 @@ export class MembersService {
           role: m.roleKey as Role,
           title: m.title,
           isActive: m.isActive,
+          availability: this.live.availability(m),
         })),
         meta: { page, pageSize, total },
       };
     });
+  }
+
+  async setAway({ organizationId, memberId }: Actor, isAway: boolean) {
+    await this.prisma.scoped('organization', organizationId, (tx) =>
+      tx.organizationMember.update({ where: { id: memberId, organizationId }, data: { isAway } }),
+    );
   }
 
   async update(actor: Actor, id: string, { role, title, isActive }: UpdateMember) {

@@ -1,4 +1,4 @@
-import type { Chat, Conversation, ConversationSummary, Page } from '@resolveai/shared';
+import type { Chat, Conversation, ConversationSummary, Member, Page } from '@resolveai/shared';
 import { JwtService } from '@nestjs/jwt';
 import type { AddressInfo } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
@@ -252,6 +252,47 @@ describe('live chat', () => {
     expect(await hears(guest.socket, 'typing', () => guest2.socket.emit('typing', id))).toBe(false);
     guest.socket.emit('typing', { not: 'a string' });
     expect(guest.socket.connected).toBe(true);
+  });
+
+  it('tells visitors whether someone is there, and nothing more', async () => {
+    const info = async (of = ann) =>
+      ((await t.visitor(of.organizationId).get('').expect(200)).body as { data: object }).data;
+    const setAway = (who: Client, isAway: boolean) =>
+      who.put('/members/me/availability', { isAway }).expect(204);
+    const seen = async () => {
+      const res = await ann.get(`/members?search=${bob.email}`).expect(200);
+      return (res.body as Page<Member>).data[0]!.availability;
+    };
+    const gone = async (socket: Socket) => {
+      socket.disconnect();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    };
+    const other = await t.newOrganization('Other');
+    await other.patch('/organization', { chatEnabled: true }).expect(204);
+
+    // A visitor who is connected is not one of the team.
+    await connect({ organizationId: ann.organizationId, conversationToken: visitor.token });
+    expect(await info()).toEqual({ name: 'Acme', isTeamAvailable: false });
+    expect(await seen()).toBe('offline');
+
+    const { socket } = await connectMember(bob);
+    expect(await info()).toEqual({ name: 'Acme', isTeamAvailable: true });
+    expect(await info(other)).toEqual({ name: 'Other', isTeamAvailable: false });
+    expect(await seen()).toBe('available');
+
+    await setAway(bob, true);
+    expect(await info()).toMatchObject({ isTeamAvailable: false });
+    expect(await seen()).toBe('away');
+    expect((await bob.me()).memberships[0]).toMatchObject({ isAway: true });
+    expect((await ann.me()).memberships[0]).toMatchObject({ isAway: false });
+    await connectMember(ann);
+    expect(await info()).toMatchObject({ isTeamAvailable: true });
+    await setAway(ann, true);
+    await setAway(bob, false);
+    await gone(socket);
+    expect(await seen()).toBe('offline');
+    expect(await info()).toMatchObject({ isTeamAvailable: false });
+    await bob.put('/members/me/availability', {}).expect(400);
   });
 
   it('ends a connection when its access token does', async () => {

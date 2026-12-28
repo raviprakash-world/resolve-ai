@@ -226,6 +226,29 @@ describe('customers and tickets', () => {
       expect(turns.slice(2)).toEqual(turns.slice(0, 2));
     });
 
+    it('passes over people who are away, unless all are', async () => {
+      const here = await t.newMember(admin, 'support_agent');
+      const away = await t.newMember(admin, 'support_agent');
+      const setAway = (who: typeof here) =>
+        who.put('/members/me/availability', { isAway: true }).expect(204);
+      const [hereId, awayId] = [await here.memberId(), await away.memberId()];
+      const teamId = await newTeam('Shifts', hereId, awayId);
+      const next = async () => {
+        const id = await newTicket();
+        await admin.post(`/tickets/${id}/assign`, { teamId, auto: true }).expect(204);
+        return (await ticket(id)).assignee!.id;
+      };
+      await setAway(away);
+      expect([await next(), await next(), await next()]).toEqual([hereId, hereId, hereId]);
+      const res = await admin.get(`/tickets/assignees?teamId=${teamId}`).expect(200);
+      expect((res.body as { data: Assignee[] }).data).toMatchObject([
+        { id: hereId, availability: 'offline' },
+        { id: awayId, availability: 'away' },
+      ]);
+      await setAway(here);
+      expect(await next()).toBe(awayId);
+    });
+
     it('explains why it cannot assign automatically', async () => {
       const id = await newTicket();
       const noTeam = await admin.post(`/tickets/${id}/assign`, { auto: true }).expect(409);

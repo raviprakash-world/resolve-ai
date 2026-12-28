@@ -14,6 +14,13 @@ export const contactSchema = z.object({
 });
 export type Contact = z.infer<typeof contactSchema>;
 
+export interface ChatInfo {
+  /** The organization's name. */
+  name: string;
+  /** Whether a person could answer in the chat now. */
+  isTeamAvailable: boolean;
+}
+
 /** Where a part of an answer comes from. */
 export interface ChatSource {
   documentName: string;

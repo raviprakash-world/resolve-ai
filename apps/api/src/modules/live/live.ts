@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
+import type { Availability } from '@resolveai/shared';
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import { z } from 'zod';
@@ -98,6 +99,26 @@ export class Live implements OnApplicationBootstrap, BeforeApplicationShutdown {
 
   isOnline(organizationId: string, conversationId: string) {
     return this.io?.sockets.adapter.rooms.has(visitorRoom(organizationId, conversationId)) ?? false;
+  }
+
+  availability({ id, isAway }: { id: string; isAway: boolean }): Availability {
+    if (isAway) return 'away';
+    return this.io?.sockets.adapter.rooms.has(memberRoom(id)) ? 'available' : 'offline';
+  }
+
+  async isTeamAvailable(organizationId: string) {
+    const connected = [...(this.io?.sockets.adapter.rooms.get(teamRoom(organizationId)) ?? [])]
+      .map(
+        (socketId) => (this.io?.sockets.sockets.get(socketId)?.data as Who | undefined)?.memberId,
+      )
+      .filter((id) => typeof id === 'string');
+    if (connected.length === 0) return false;
+    const present = await this.prisma.scoped('organization', organizationId, (tx) =>
+      tx.organizationMember.count({
+        where: { organizationId, id: { in: connected }, isActive: true, isAway: false },
+      }),
+    );
+    return present > 0;
   }
 
   dropMember(memberId: string) {

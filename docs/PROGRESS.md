@@ -7,8 +7,8 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 | 1 Foundation | **Done**, 2026-12-22 |
 | 2 Auth, organizations, RBAC, teams | **Done** except Super Admin, 2026-12-22 |
 | 3 Customers and tickets | **Done**, 2026-12-22 |
-| 4 AI and RAG | In progress |
-| 5 Agent workspace and real time | |
+| 4 AI and RAG | **Done**, 2026-12-23 |
+| 5 Agent workspace and real time | **Done**, 2026-12-28 |
 | 6 SLA and analytics | |
 | 7 Production readiness | CI done early, 2026-12-22 |
 
@@ -42,7 +42,7 @@ Read this first when continuing the work. Decisions are in [architecture.md](arc
 
 - **Answers by email.** Customers cannot answer a reply by email; the email says so. Customer chat in
   Phase 4 is the first way back.
-- **SLA deadline and escalation** (Phase 6) and **agent availability** (Phase 5).
+- **SLA deadline and escalation** (Phase 6).
 - **Custom categories.** The list is fixed in `packages/shared/src/tickets.ts`.
 
 ## Phase 4: verified
@@ -77,7 +77,7 @@ Left out of the knowledge base:
 - **Filters by document or label** in the search, and downloading the original.
 - **Scanned documents.** They need text recognition.
 
-## Phase 5: in progress
+## Phase 5: verified
 
 - [x] Suggested replies: a summary, a draft with its sources and the next step. The agent takes the
       draft over, asks for another one or dismisses it, then edits and sends it.
@@ -88,7 +88,15 @@ Left out of the knowledge base:
 - [x] Notifications about new tickets, assignments and status changes: in the app at once, and by email if
       the member wants. Each member chooses per kind and organization.
 
-Next: agent availability, then Phase 6 (SLA, escalation, analytics).
+- [x] Availability: each member is available, away or offline. Visitors see whether someone is there, and
+      automatic assignment passes over people who are away.
+
+Next: Phase 6 (SLA, escalation, analytics).
+
+Left out of the availability:
+
+- **Noticing that someone has left the computer.** With the app open they count as available.
+- **Working hours and automatic return.** "Away" stays until the member changes it.
 
 Left out of the notifications:
 
@@ -102,7 +110,6 @@ Left out of the live chat:
 
 - **Several API instances.** Live updates reach only pages connected to the same one. Add the Socket.IO
   Redis adapter first (`shortcut:` comment in `live.ts`).
-- **Agent availability**, so customers can see whether someone is there.
 - **Files and pictures** in the chat, and AI drafts inside it (they work in the ticket).
 
 Left out of the suggested replies:

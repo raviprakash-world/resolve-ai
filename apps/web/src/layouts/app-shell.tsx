@@ -1,5 +1,5 @@
 import type { Me, Membership, Permission } from '@resolveai/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import {
   Bell,
@@ -22,6 +22,7 @@ import {
   useOutletContext,
   useSearchParams,
 } from 'react-router';
+import { toast } from 'sonner';
 import { QueryError } from '@/components/query-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,8 +38,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { conversationsQuery, useTeamSocket } from '@/features/conversations/conversations-api';
 import { useNotifier } from '@/features/notifications/notifications-api';
-import { signOut, useMe } from '@/features/auth/session';
-import { RequestError } from '@/lib/api';
+import { reloadMe, signOut, useMe } from '@/features/auth/session';
+import { api, RequestError } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { type Theme, usePreferences } from '@/stores/preferences';
 
@@ -160,7 +161,7 @@ function Shell({ me, membership }: Omit<Workspace, 'socket'>) {
             ),
           )}
         </nav>
-        <UserMenu me={me} />
+        <UserMenu me={me} membership={membership} />
       </header>
       <main className="min-w-0 flex-1 px-4 py-8 md:px-10">
         {/* The key resets page state, such as an open search, when the organization changes. */}
@@ -212,13 +213,24 @@ function OrganizationMenu({
   );
 }
 
-function UserMenu({ me }: { me: Me }) {
+function UserMenu({ me, membership }: { me: Me; membership: Membership }) {
   const theme = usePreferences((s) => s.theme);
+  const { isAway, permissions, organization } = membership;
+  const change = useMutation({
+    mutationFn: async (isAway: boolean) => {
+      const body = { isAway };
+      const path = '/members/me/availability';
+      await api(path, { method: 'PUT', body, organizationId: organization.id });
+      await reloadMe();
+    },
+    onError: (error) => toast.error(error.message),
+  });
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="min-w-0 shrink justify-start px-2">
           <span className="truncate">{me.name}</span>
+          {isAway && <Badge variant="secondary">Away</Badge>}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
@@ -228,6 +240,19 @@ function UserMenu({ me }: { me: Me }) {
         <DropdownMenuItem asChild>
           <Link to="/profile">Profile</Link>
         </DropdownMenuItem>
+        {permissions.includes('tickets:manage') && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>In {organization.name}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={isAway ? 'away' : 'available'}
+              onValueChange={(value) => change.mutate(value === 'away')}
+            >
+              <DropdownMenuRadioItem value="available">Available</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="away">Away</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuLabel>Theme</DropdownMenuLabel>
         <DropdownMenuRadioGroup

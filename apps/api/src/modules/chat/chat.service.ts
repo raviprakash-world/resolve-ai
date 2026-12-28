@@ -1,5 +1,5 @@
 import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import type { Chat, ChatSource, Contact } from '@resolveai/shared';
+import type { Chat, ChatInfo, ChatSource, Contact } from '@resolveai/shared';
 import { hashToken, newToken } from '../../common/tokens.js';
 import { PrismaService, type Tx } from '../../database/prisma.service.js';
 import type { Conversation, Prisma } from '../../generated/prisma/client.js';
@@ -34,8 +34,9 @@ export class ChatService {
     private readonly notifier: Notifier,
   ) {}
 
-  info(organizationId: string) {
-    return this.inChat(organizationId, (_, { name }) => Promise.resolve({ name }));
+  async info(organizationId: string): Promise<ChatInfo> {
+    const name = await this.inChat(organizationId, (_, { name }) => Promise.resolve(name));
+    return { name, isTeamAvailable: await this.live.isTeamAvailable(organizationId) };
   }
 
   start(organizationId: string) {

@@ -1,3 +1,4 @@
+import type { ChatInfo } from '@resolveai/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
@@ -19,8 +20,10 @@ export function ChatPage() {
     queryKey: ['chat-info', organizationId],
     queryFn: async ({ signal }) => {
       const options = { method: 'GET', signal } as const;
-      return publicApi<{ data: { name: string } }>(`/chat/${organizationId}`, undefined, options);
+      return publicApi<{ data: ChatInfo }>(`/chat/${organizationId}`, undefined, options);
     },
+    // People come and go.
+    refetchInterval: 60_000,
   });
   if (error instanceof RequestError && error.status >= 400 && error.status < 500) {
     return (
@@ -32,12 +35,12 @@ export function ChatPage() {
   }
   return (
     <main className="mx-auto flex h-dvh max-w-2xl flex-col">
-      {error ? (
+      {data ? (
+        <ChatWindow organizationId={organizationId} info={data.data} />
+      ) : error ? (
         <div className="p-6">
           <QueryError error={error} retry={refetch} />
         </div>
-      ) : data ? (
-        <ChatWindow organizationId={organizationId} company={data.data.name} />
       ) : (
         <div className="p-6">
           <ListSkeleton />
@@ -47,7 +50,8 @@ export function ChatPage() {
   );
 }
 
-function ChatWindow({ organizationId, company }: { organizationId: string; company: string }) {
+function ChatWindow({ organizationId, info }: { organizationId: string; info: ChatInfo }) {
+  const { name: company, isTeamAvailable } = info;
   const { chat, isLoading, loadError, reload, ask, askPerson, rate, restart, socket } =
     useChat(organizationId);
   const [text, setText] = useState('');
@@ -157,7 +161,9 @@ function ChatWindow({ organizationId, company }: { organizationId: string; compa
         {ticketNumber !== null && (
           <p role="status" className="mt-6 rounded-lg border bg-card p-4">
             {!agentName &&
-              'Your request is with our team. A person will answer you by email, or here while this page is open. '}
+              (isTeamAvailable
+                ? 'Your request is with our team. A person will answer you here while this page is open, or by email. '
+                : 'Your request is with our team. Nobody is here right now, so a person will answer you by email. ')}
             Your ticket number is <strong>#{ticketNumber}</strong>.
           </p>
         )}
@@ -167,6 +173,7 @@ function ChatWindow({ organizationId, company }: { organizationId: string; compa
       <footer className="border-t p-4">
         {wantsPerson && ticketNumber === null ? (
           <ContactForm
+            isTeamAvailable={isTeamAvailable}
             message={unsent ?? messages.findLast((m) => m.role === 'customer')?.text ?? text}
             send={(contact) =>
               askPerson.mutate(contact, {

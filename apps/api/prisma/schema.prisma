@@ -111,6 +111,8 @@ model OrganizationMember {
   assignments          TicketAssignment[]
   conversations        Conversation[]
   chatMessages         ChatMessage[]
+  /// Set by the member, who then gets no tickets automatically while others are there.
+  isAway               Boolean            @default(false) @map("is_away")
   /// NotificationSettings in the shared package. Has only what the member has chosen.
   notificationSettings Json               @default("{}") @map("notification_settings")
   notifications        Notification[]     @relation("recipient")

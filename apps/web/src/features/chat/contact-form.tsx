@@ -5,12 +5,14 @@ import { FormError, SubmitButton, TextAreaField, TextField } from '@/components/
 import { Button } from '@/components/ui/button';
 
 export function ContactForm({
+  isTeamAvailable,
   message,
   send,
   pending,
   error,
   cancel,
 }: {
+  isTeamAvailable: boolean;
   message: string;
   send: (contact: Contact) => void;
   pending: boolean;
@@ -30,7 +32,9 @@ export function ContactForm({
       onSubmit={(e) => void handleSubmit(send)(e)}
     >
       <p className="text-sm text-muted-foreground">
-        A person reads this chat and answers you here or by email.
+        {isTeamAvailable
+          ? 'Someone from our team is here now. They read this chat and answer you here or by email.'
+          : 'Nobody from our team is here right now. A person reads this chat later and answers you by email.'}
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField

@@ -6,10 +6,12 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
+  availabilitySchema,
   type ListMembers,
   listMembersSchema,
   type UpdateMember,
@@ -28,6 +30,16 @@ export class MembersController {
   @Access('members:read')
   list(@CurrentActor() actor: Actor, @Query({ schema: listMembersSchema }) query: ListMembers) {
     return this.members.list(actor, query);
+  }
+
+  @Put('me/availability')
+  @Access('tickets:manage')
+  @HttpCode(204)
+  async setAway(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: availabilitySchema }) { isAway }: { isAway: boolean },
+  ) {
+    await this.members.setAway(actor, isAway);
   }
 
   @Patch(':id')

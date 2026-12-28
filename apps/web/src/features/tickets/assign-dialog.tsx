@@ -11,6 +11,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { NativeSelectOption } from '@/components/ui/native-select';
+import { AvailabilityLabel } from '@/features/team/availability-label';
 import { useTeams } from '@/features/team/team-api';
 import { useChange } from '@/hooks/use-change';
 import { useDebounced } from '@/hooks/use-debounced';
@@ -93,7 +94,8 @@ function AssignForm({ ticket, close }: { ticket: Ticket; close: () => void }) {
               disabled={change.isPending}
               onClick={() => assign({ assigneeId: person.id })}
             >
-              <span className="truncate">{person.name}</span>
+              <span className="mr-auto truncate">{person.name}</span>
+              <AvailabilityLabel availability={person.availability} />
               <span className="font-normal text-muted-foreground">
                 {person.activeTickets} active
               </span>

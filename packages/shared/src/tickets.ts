@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { ChatMessage, ChatSource } from './chat.js';
 import type { Customer } from './customers.js';
 import type { Passage } from './knowledge.js';
-import { listSchema } from './organizations.js';
+import { type Availability, listSchema } from './organizations.js';
 
 export const ticketStatusSchema = z.enum([
   'open',
@@ -154,6 +154,7 @@ export interface Assignee {
   id: string;
   name: string;
   activeTickets: number;
+  availability: Availability;
 }
 
 interface Named {

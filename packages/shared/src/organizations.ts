@@ -24,6 +24,10 @@ export const updateMemberSchema = z.object({
 });
 export type UpdateMember = z.infer<typeof updateMemberSchema>;
 
+export const availabilitySchema = z.object({ isAway: z.boolean() });
+/** available: has the app open. away: has said so, with the app open or not. */
+export type Availability = 'available' | 'away' | 'offline';
+
 export const inviteSchema = z.object({ email: emailSchema, role: roleSchema });
 export type Invite = z.infer<typeof inviteSchema>;
 
@@ -45,6 +49,7 @@ export interface Member {
   role: Role;
   title: string;
   isActive: boolean;
+  availability: Availability;
 }
 
 export interface Invitation {

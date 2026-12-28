@@ -11,6 +11,8 @@ export function useMembers(search: string, page = 1) {
     queryKey: ['team', organizationId, 'members', search, page],
     queryFn: ({ signal }) => api<Page<Member>>(`/members?${query}`, { organizationId, signal }),
     placeholderData: keepPreviousData,
+    // Who is available changes without anyone changing anything here.
+    refetchInterval: 30_000,
   });
 }
 

@@ -38,7 +38,7 @@ beforeEach(() => {
   sessionStorage.clear();
   Element.prototype.scrollIntoView = vi.fn();
   answers = {
-    '/chat/org': { data: { name: 'Acme' } },
+    '/chat/org': { data: { name: 'Acme', isTeamAvailable: false } },
     '/chat/org/conversations': { data: { token: 'secret' } },
   };
   publicApi.mockReset().mockImplementation((path: string) => {
@@ -107,6 +107,27 @@ it('starts a new conversation when the old one is gone', async () => {
   await open();
   expect(await screen.findByText(/Ask a question/)).toBeVisible();
   expect(sessionStorage.getItem('/chat/org')).toBeNull();
+});
+
+it('tells whether someone is there, and keeps the chat when that cannot be checked', async () => {
+  const defaults = queryClient.getDefaultOptions();
+  queryClient.setDefaultOptions({ queries: { ...defaults.queries, retry: false } });
+  await open();
+  await userEvent.click(screen.getByRole('button', { name: 'Talk to a person' }));
+  await userEvent.type(screen.getByLabelText('Your name'), 'Noor');
+  expect(screen.getByText(/^Nobody from our team is here right now/)).toBeVisible();
+  answers['/chat/org'] = { data: { name: 'Acme', isTeamAvailable: true } };
+  await act(() => queryClient.refetchQueries());
+  expect(await screen.findByText(/^Someone from our team is here now/)).toBeVisible();
+  answers['/chat/org'] = new TypeError('No connection');
+  await act(async () => {
+    await queryClient.refetchQueries();
+    // The page is drawn again a moment later.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  queryClient.setDefaultOptions(defaults);
+  expect(queryClient.getQueryState(['chat-info', 'org'])?.status).toBe('error');
+  expect(screen.getByLabelText('Your name')).toHaveValue('Noor');
 });
 
 it('says so when the chat is off', async () => {

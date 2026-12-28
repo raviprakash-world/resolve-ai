@@ -16,6 +16,7 @@ import {
 import { useDebounced } from '@/hooks/use-debounced';
 import { useWorkspace } from '@/layouts/app-shell';
 import { cn } from '@/lib/utils';
+import { AvailabilityLabel } from './availability-label';
 import { EditMemberDialog } from './edit-member-dialog';
 import { InviteDialog } from './invite-dialog';
 import { PendingInvitations } from './pending-invitations';
@@ -76,7 +77,11 @@ export function MembersPage() {
                 </TableCell>
                 <TableCell>
                   {ROLE_LABELS[member.role]}{' '}
-                  {!member.isActive && <Badge variant="secondary">Deactivated</Badge>}
+                  {member.isActive ? (
+                    <AvailabilityLabel availability={member.availability} />
+                  ) : (
+                    <Badge variant="secondary">Deactivated</Badge>
+                  )}
                 </TableCell>
                 <TableCell className="max-sm:hidden">{member.title}</TableCell>
                 {canManage && (

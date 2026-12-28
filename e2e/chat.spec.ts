@@ -74,6 +74,27 @@ test('share a document, chat as a visitor, ask a person, see the ticket', async 
     }
   });
 
+  await test.step('visitors see whether someone is there', async () => {
+    const guest = visitor.page;
+    const choose = async (status: string) => {
+      await page.getByRole('button', { name: /^Cleo Chat/ }).click();
+      await page.getByRole('menuitemradio', { name: status }).click();
+    };
+    const talk = async () => {
+      await guest.reload();
+      await guest.getByRole('button', { name: 'Talk to a person' }).last().click();
+    };
+    await choose('Away');
+    await expect(page.getByRole('button', { name: 'Cleo Chat Away' })).toBeVisible();
+    await talk();
+    await expect(guest.getByText(/^Nobody from our team is here right now/)).toBeVisible();
+    await choose('Available');
+    await expect(page.getByRole('button', { name: 'Cleo Chat', exact: true })).toBeVisible();
+    await talk();
+    await expect(guest.getByText(/^Someone from our team is here now/)).toBeVisible();
+    await guest.getByRole('button', { name: 'Back to chat' }).click();
+  });
+
   await test.step('ask a person', async () => {
     const { page } = visitor;
     await page.getByRole('button', { name: 'Talk to a person' }).last().click();
