@@ -1,14 +1,21 @@
 # Images are pinned by digest, so security fixes of the base images arrive only through these updates.
+# New versions are for people to decide: PostgreSQL 18, for one, cannot read the data of 17.
 version: 2
 updates:
   - package-ecosystem: docker
     directories: [/apps/api, /apps/web, /services/ai-service]
     schedule: { interval: weekly }
     groups: { images: { patterns: ['*'] } }
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
   - package-ecosystem: docker-compose
     directory: /
     schedule: { interval: weekly }
     groups: { images: { patterns: ['*'] } }
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
