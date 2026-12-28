@@ -77,7 +77,7 @@ services:
 
   # Catches all outgoing mail and shows it at http://localhost:8025. Not for production.
   mailpit:
-    image: axllent/mailpit:v1.27
+    image: axllent/mailpit:v1.35
     profiles: [mailpit]
     restart: unless-stopped
     ports: ['127.0.0.1:8025:8025']
