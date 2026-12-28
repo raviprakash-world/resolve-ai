@@ -31,9 +31,18 @@ Then edit `.env`:
 |---|---|
 | `COMPOSE_FILE` | `docker-compose.yml:docker-compose.prod.yml` turns the production settings on |
 | `DOMAIN` | The address without `https://`, such as `support.example.com` |
-| `STACK_SMTP_URL` | Your mail provider, such as `smtps://user:password@smtp.example.com` |
+| `STACK_SMTP_URL` | Your mail provider, such as `smtp://user:password@smtp.example.com:587?requireTLS=true`. Keep `requireTLS`: without it, the password can travel unencrypted. For port 465, use `smtps://user:password@smtp.example.com` |
 | `MAIL_FROM` | The sender, such as `ResolveAI <support@example.com>` |
 | `GEMINI_API_KEY` | From Google AI Studio. Use a paid plan: check there how free plans may use your customers' texts |
+
+Characters such as `/`, `+` and `@` in the mail password must be escaped, or the API does not start. Passwords from
+Amazon SES often have them. This asks for the password and prints the form for `STACK_SMTP_URL`:
+
+```bash
+python3 -c 'import urllib.parse; print(urllib.parse.quote(input("Mail password: "), safe=""))'
+```
+
+Then start:
 
 ```bash
 docker compose up -d --build --wait
@@ -56,7 +65,7 @@ is down, and `"degraded"` when only the AI is.
 | Problem | Look at |
 |---|---|
 | The browser shows a certificate error | `docker compose logs caddy`. Usually the domain does not point here yet, or port 80 is closed |
-| The mail test waits and then times out | Many providers block port 465 or 587 for new servers. Ask them, or try the other port (`smtp://` for 587) |
+| The mail test waits and then times out | Many providers block port 465 or 587 for new servers. Ask them, or try the other port (see `STACK_SMTP_URL` above) |
 | A service does not become healthy | `docker compose ps -a`, then `docker compose logs <service>` |
 
 ## Close sign-up
