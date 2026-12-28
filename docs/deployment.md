@@ -59,8 +59,28 @@ is down, and `"degraded"` when only the AI is.
 | The mail test waits and then times out | Many providers block port 465 or 587 for new servers. Ask them, or try the other port (`smtp://` for 587) |
 | A service does not become healthy | `docker compose ps -a`, then `docker compose logs <service>` |
 
-**Anyone can sign up.** ResolveAI is made for many companies, so every visitor can create an organization, and its AI
-use is on your Gemini bill: up to 1,000 chat questions a day each. Set a budget limit in Google Cloud.
+## Close sign-up
+
+At first anyone who finds the site can create an organization, and its AI use is on your Gemini bill: up to 1,000 chat
+questions a day each. So create your account and your organization right away. Then set this in `.env`:
+
+```
+SIGN_UP=closed
+```
+
+```bash
+docker compose up -d --wait
+```
+
+From now on people join only through your invitations. Organizations that others created before stay, so look for
+unknown ones:
+
+```bash
+docker compose exec postgres psql -U resolveai_owner resolveai -c 'SELECT name, created_at FROM organizations ORDER BY created_at'
+```
+
+Set it back to `open` to let customers sign up themselves, or to create another organization. Then set a budget
+limit in Google Cloud.
 
 ## Update
 

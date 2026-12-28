@@ -163,6 +163,8 @@ Responses are `{ "data": ... }` or `{ "error": { code, message, details?, reques
     in the app may see across them.
 50. **Notifications are deleted after 90 days.** The database function has the age inside, so the API's role cannot delete
     newer ones with it. Tickets, chats and the audit log are kept: how long is for each company to decide.
+51. **`SIGN_UP=closed` blocks new organizations as well as new accounts.** Otherwise a removed member could open
+    an own organization and use the AI on the operator's bill. Invitations always work.
 
 ## Adding a tenant table
 

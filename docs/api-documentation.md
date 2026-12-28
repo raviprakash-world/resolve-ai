@@ -12,6 +12,7 @@ development (`pnpm dev`). `/api/docs-json` has it as OpenAPI. Production does no
   the HttpOnly cookie.
 - `X-Organization-Id` says for which organization. The API checks the membership and the permission on each call.
 - Chat visitors have no account. They send `X-Conversation-Token` instead.
+- With `SIGN_UP=closed`, `POST /auth/register` and `POST /organizations` answer 403 with the code `SIGN_UP_CLOSED`.
 - 300 calls a minute per person, and lower limits where a call costs money or could be abused. Above it: 429.
 
 ## Endpoints

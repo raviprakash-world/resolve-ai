@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { ENV, type Env } from '../../src/config/env.js';
 import { hashToken } from '../../src/common/tokens.js';
 import { PASSWORD, session, startApp, type TestApp } from './harness.js';
 
@@ -17,6 +18,28 @@ describe('accounts and sessions', () => {
     const res = await login(` ${email.toUpperCase()} `).expect(200);
     const me = await t.http().get('/api/v1/me').auth(session(res).accessToken, { type: 'bearer' });
     expect(me.body).toMatchObject({ data: { email, memberships: [] } });
+  });
+
+  it('lets only invited people in while sign-up is closed', async () => {
+    const admin = await t.newOrganization();
+    const env = t.app.get<Env>(ENV);
+    env.SIGN_UP = 'closed';
+    try {
+      const closed = { error: { code: 'SIGN_UP_CLOSED' } };
+      const email = t.newEmail();
+      const res = await post('register', { email, name: 'Stranger' }).expect(403);
+      expect(res.body).toMatchObject(closed);
+      expect(await t.prisma.user.count({ where: { email } })).toBe(0);
+
+      const agent = await t.newMember(admin, 'support_agent');
+      expect((await agent.post('/organizations', { name: 'Own' }).expect(403)).body).toMatchObject(
+        closed,
+      );
+      await login(agent.email).expect(200);
+      await post('forgot-password', { email: agent.email }).expect(204);
+    } finally {
+      env.SIGN_UP = 'open';
+    }
   });
 
   it('protects the refresh cookie and never returns the token in the body', async () => {

@@ -9,6 +9,7 @@ import {
   Req,
   Res,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
@@ -26,6 +27,7 @@ import {
 import type { Request, Response } from 'express';
 import { Access, UserId } from '../access/access.js';
 import { RateLimit } from '../access/rate-limit.guard.js';
+import { SignUpGuard } from '../access/sign-up.guard.js';
 import { AuthService } from './auth.service.js';
 import { RefreshCookie } from './refresh-cookie.js';
 import { SessionService } from './session.service.js';
@@ -44,6 +46,7 @@ export class AuthController {
 
   @Post('register')
   @Access('public')
+  @UseGuards(SignUpGuard)
   @RateLimit(PER_IP)
   @HttpCode(204)
   @ApiOperation({ summary: 'Emails a link that confirms the address and sets the password' })

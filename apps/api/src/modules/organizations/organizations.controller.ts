@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Patch, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   organizationSchema,
@@ -7,6 +7,7 @@ import {
 } from '@resolveai/shared';
 import { Access, type Actor, CurrentActor, UserId } from '../access/access.js';
 import { RateLimit } from '../access/rate-limit.guard.js';
+import { SignUpGuard } from '../access/sign-up.guard.js';
 import { OrganizationsService } from './organizations.service.js';
 
 @ApiTags('organizations')
@@ -17,6 +18,7 @@ export class OrganizationsController {
 
   @Post('organizations')
   @Access('user')
+  @UseGuards(SignUpGuard)
   @RateLimit({ max: 10, seconds: 3600 })
   async create(
     @UserId() userId: string,

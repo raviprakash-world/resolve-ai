@@ -14,6 +14,8 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32),
   /** Where people open the web app. Used in emailed links; https also makes cookies Secure. */
   WEB_URL: z.url({ protocol: /^https?$/ }),
+  /** closed: only invited people can join, and nobody can create an organization. */
+  SIGN_UP: z.enum(['open', 'closed']).default('open'),
   SMTP_URL: z.url({ protocol: /^smtps?$/ }),
   MAIL_FROM: z.string().min(1).default('ResolveAI <no-reply@localhost>'),
   /** How many proxies stand in front of the API. Too high, and clients can fake their address. */

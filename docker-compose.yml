@@ -97,6 +97,7 @@ services:
       KNOWLEDGE_MIN_SCORE: ${KNOWLEDGE_MIN_SCORE:-0.6}
       JWT_SECRET: ${JWT_SECRET:?missing in .env, see README}
       WEB_URL: ${STACK_WEB_URL:-http://localhost:${WEB_PORT:-8080}}
+      SIGN_UP: ${SIGN_UP:-open}
       SMTP_URL: ${STACK_SMTP_URL:-smtp://mailpit:1025}
       MAIL_FROM: ${MAIL_FROM:-ResolveAI <no-reply@localhost>}
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
